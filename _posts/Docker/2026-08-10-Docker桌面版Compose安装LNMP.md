@@ -9,7 +9,10 @@ meta: Docker桌面版Compose安装LNMP
 
 ## 引言
 
-前面Docker桌面版安装过一次LNMP环境，但 PHP 和 Nginx 是放在一个容器中的，这里分成两个容器进行安装和运行。而且原来项目目录是映射到 Windows 的 C 盘挂载目录 `/mnt/c/xxx`，现在为了提速，要把文件挂载在 WSL 内部路径。前文地址 <https://ibaiyang.github.io/blog/docker/2026/06/20/Docker桌面版安装LNMP.html/>
+前面Docker桌面版安装过一次LNMP环境，但 PHP 和 Nginx 是放在一个容器中的，这里分成两个容器进行安装和运行。
+本来想的是上次项目目录是映射到 Windows 的 C 盘挂载目录 `/mnt/c/xxx`，跨系统速度慢，为了提速，这次把文件挂载在 WSL 内部路径。
+结果 docker桌面版 所在的Linux系统不允许在里面进行文件保存等操作，还是无法实现提速。
+前文地址 <https://ibaiyang.github.io/blog/docker/2026/06/20/Docker桌面版安装LNMP.html/>
 
 ## Compose介绍
 
@@ -526,7 +529,7 @@ D:\develop\lnmp-web\
     └── catchadmin  # 示例：CatchAdmin项目代码
 ```
 
-catchadmin 是一个基于 Laravel-12 的PHP项目，不要把代码放 Windows 的 C 盘挂载目录 `/mnt/c/xxx`，不然 IO 会很慢，全部放在 WSL 内部路径。
+catchadmin 是一个基于 Laravel-12 的PHP项目。本来想的是把这个项目的代码全部放在 WSL 内部路径，而不是 C 盘挂载目录 `/mnt/c/xxx`，结果被拒绝执行了。提速失败！
 
 先把各文件内容写好，再进行安装。
 
@@ -756,6 +759,8 @@ php artisan catch:install
 # 上传显示图片需要软连接
 php artisan storage:link
 ```
+
+**下面作为补充讲一些内容，可以跳过不阅读。**
 
 ### 后端
 
@@ -1122,14 +1127,16 @@ php artisan catch:db:seed system
 
 三、迁移会创建的具体表
 
-1. Laravel 基础表（根 `database/migrations`，`migrate` 执行）
+1、Laravel 基础表（根 `database/migrations`，`migrate` 执行）
+
 - `users`、`password_reset_tokens`、`sessions` — [0001_01_01_000000_create_users_table.php](file:///d:/develop/lnmp-web/www/catchadmin/database/migrations/0001_01_01_000000_create_users_table.php)
 - `cache`、`cache_locks` — 0001_01_01_000001
 - `jobs`、`job_batches`、`failed_jobs` — 0001_01_01_000002
 - `migrations`（Laravel 自动建）
 - `personal_access_tokens`（Sanctum 发布后执行）
 
-2. User 模块（`catch:migrate user`）
+2、User 模块（`catch:migrate user`）
+
 | 表 | 说明 | 主要字段 |
 |---|---|---|
 | `admin_users` | 后台用户表 | username, password, email, avatar, remember_token, department_id, creator_id, status, login_ip, login_at, 时间戳/软删 |
@@ -1138,7 +1145,8 @@ php artisan catch:db:seed system
 
 后续迁移对 `admin_users` 追加 `mobile`、改 `password`、追加 `open_id/unionid`。
 
-3. Permissions 模块
+3、Permissions 模块
+
 | 表 | 说明 |
 |---|---|
 | `roles` | 角色表：role_name, identify, parent_id, description, data_range |
@@ -1150,13 +1158,15 @@ php artisan catch:db:seed system
 | `user_has_jobs` | 用户-岗位关联（user_id, job_id） |
 | `role_has_departments` | 角色-部门关联（role_id, department_id） |
 
-4. Develop 模块（代码生成器）
+4、Develop 模块（代码生成器）
+
 | 表 | 说明 |
 |---|---|
 | `schemas` | 生成方案：module, name, columns, is_soft_delete, generate_params |
 | `schema_files` | 生成产物：schema_id + controller/model/request/vue table/vue form 的路径与文件内容 |
 
-5. System 模块
+5、System 模块
+
 | 表 | 说明 |
 |---|---|
 | `system_dictionary` | 字典：name, key, status, description |
@@ -1168,7 +1178,8 @@ php artisan catch:db:seed system
 | `system_attachment_category` | 附件分类：parent_id, title |
 | `system_mcp_tokens` | MCP Token：user_id, name, token_hash, status, expires_at, revoked_at, last_used_at, last_used_ip，外键指向 `admin_users` |
 
-6. 可选表
+6、可选表
+
 - `admin_modules`（`config('catch.module.table_name')`）：模块注册表，仅在使用 database 驱动时需要，执行 `php artisan vendor:publish --tag=catch-module` 后再 `migrate`。
 
 ---
