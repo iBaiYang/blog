@@ -36,7 +36,7 @@ WSL2的安装可以看一下 <https://ibaiyang.github.io/blog/linux/2021/08/28/W
 
 `hostnamectl` 查看版本。
 
-另外可创建项目如 webadmin 的文件目录 `/var/www/webadmin`，修改权限为 `777`。
+另外可创建项目如 catchadmin 的文件目录 `/var/www/catchadmin`，修改权限为 `777`。
 
 过程记录：
 ```
@@ -153,7 +153,7 @@ PING www.a.shifen.com (36.152.44.132) 56(84) bytes of data.
 5 packets transmitted, 5 received, 0% packet loss, time 4044ms
 rtt min/avg/max/mdev = 10.349/11.546/13.416/1.012 ms
 administrator@PC-20260803TFLF:~$
-administrator@PC-20260803TFLF:~$ sudo mkdir -p /var/www/webadmin
+administrator@PC-20260803TFLF:~$ sudo mkdir -p /var/www/catchadmin
 [sudo: authenticate] Password:
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ sudo chmod 777 /var/www -R
@@ -941,8 +941,91 @@ docker build -t php85:latest .
 
 php的构建是出问题最多的地方，具体问题具体解决。这里构建时间很长，至少要半小时以上。
 
+### nginx
+
+Dockerfile：
+```
+FROM nginx:stable
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# 把默认配置目录暴露，方便WSL挂载
+WORKDIR /var/www
+EXPOSE 80 443
+```
+
+构建命令：
+```
+cd ~/docker-build/nginx
+docker build -t nginx:latest .
+```
+
+**配套：catchadmin nginx 站点配置（catchadmin.conf）**
+
+放到 Ubuntu 某个目录，比如 `~/docker-build/nginx/conf/catchadmin.conf` ：
+```
+server {
+    listen 80;
+    server_name catchadmin.test;
+    root /var/www/catchadmin/public;
+    index index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass php85:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}
+```
+
+### mysql8
+
+Dockerfile：
+```
+FROM mysql:8.0
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+EXPOSE 3306
+```
+
+构建命令：
+```
+cd ~/docker-build/mysql8
+docker build -t mysql8:latest .
+```
+
+### redis
+
+Dockerfile：
+```
+FROM redis:7-alpine
+ENV TZ=Asia/Shanghai
+EXPOSE 6379
+```
+
+构建命令：
+```
+cd ~/docker-build/redis
+docker build -t redis:latest .
+```
+
 执行过程：
 ```
+administrator@PC-20260803TFLF:~$ cd ~/docker-build/php85
+administrator@PC-20260803TFLF:~/docker-build/php85$ 
+administrator@PC-20260803TFLF:~/docker-build/php85$ sudo docker build -t php85:latest .
+[+] Building 506.6s (3/3) FINISHED                                                         docker:default
+ => [internal] load build definition from Dockerfile                                                 0.0s
+ => => transferring dockerfile: 3.24kB                                                               0.0s
  => [internal] load metadata for docker.io/composer/composer:2-bin                                  37.0s
  => [internal] load metadata for docker.io/library/php:8.5-fpm                                      31.5s
  => [internal] load .dockerignore                                                                    0.0s
@@ -1001,64 +1084,12 @@ administrator@PC-20260803TFLF:~/docker-build/php85$ sudo docker images
 [sudo: authenticate] Password:
                                                                                       i Info →   U  In Use
 IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
-mysql8:latest   d696d7c03fb7       1.09GB          234MB
-nginx:latest    ac49758c50a4        239MB         63.6MB
 php85:latest    562596fa2589       1.55GB          341MB
-redis:latest    9ce3b4536b02         58MB         16.4MB
 administrator@PC-20260803TFLF:~/docker-build/php85$
-```
-
-### nginx
-
-Dockerfile：
-```
-FROM nginx:stable
-ENV TZ=Asia/Shanghai
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
-
-# 把默认配置目录暴露，方便WSL挂载
-WORKDIR /var/www
-EXPOSE 80 443
-```
-
-构建命令：
-```
-cd ~/docker-build/nginx
-docker build -t nginx:latest .
-```
-
-**配套：webadmin nginx 站点配置（webadmin.conf）**
-
-放到 Ubuntu 某个目录，比如 `~/docker-build/nginx/conf/webadmin.conf` ：
-```
-server {
-    listen 80;
-    server_name webadmin.test;
-    root /var/www/webadmin/public;
-    index index.php index.html;
-
-    location / {
-        try_files $uri $uri/ /index.php?$query_string;
-    }
-
-    location ~ \.php$ {
-        fastcgi_pass php85:9000;
-        fastcgi_index index.php;
-        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        include fastcgi_params;
-    }
-
-    location ~ /\.ht {
-        deny all;
-    }
-}
-```
-
-执行过程：
-```
 administrator@PC-20260803TFLF:~$ sudo docker images
                                                                                 i Info →   U  In Use
 IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
+php85:latest    562596fa2589       1.55GB          341MB
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ cd ~/docker-build/nginx
 administrator@PC-20260803TFLF:~/docker-build/nginx$
@@ -1104,6 +1135,7 @@ administrator@PC-20260803TFLF:~/docker-build/mysql8$
 administrator@PC-20260803TFLF:~/docker-build/mysql8$ sudo docker images -a
                                                                                       i Info →   U  In Use
 IMAGE          ID             DISK USAGE   CONTENT SIZE   EXTRA
+php85:latest    562596fa2589       1.55GB          341MB
 nginx:latest   ac49758c50a4        239MB         63.6MB
 [+] Building 236.6s (6/6) FINISHED                                                         docker:default
  => [internal] load build definition from Dockerfile                                                 0.0s
@@ -1176,11 +1208,431 @@ administrator@PC-20260803TFLF:~/docker-build/redis$
 administrator@PC-20260803TFLF:~/docker-build/redis$ sudo docker images
                                                                                       i Info →   U  In Use
 IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
-mysql8:latest   d696d7c03fb7       1.09GB          234MB
+php85:latest    562596fa2589       1.55GB          341MB
 nginx:latest    ac49758c50a4        239MB         63.6MB
+mysql8:latest   d696d7c03fb7       1.09GB          234MB
 redis:latest    9ce3b4536b02         58MB         16.4MB
 administrator@PC-20260803TFLF:~/docker-build/redis$
 ```
+
+## 启动容器
+
+关键点：
+1. `--network www-net` 加入网桥
+2. `-v` 挂载目录，把 WSL 的 `/var/www` 挂载进 php 和 nginx
+3. `-p 宿主机端口:容器端口` 映射到 WSL，Win10 访问 WSL.IP + 端口
+
+### 启动 php85
+
+```
+docker run -d \
+--name php85 \
+--network www-net \
+--restart unless-stopped \
+-v /var/www:/var/www \
+-v /etc/localtime:/etc/localtime:ro \
+php85:latest
+```
+
+进入 php 容器命令：
+```
+docker exec -it php85 bash
+```
+
+进去之后就可以执行 `composer`、`yarn dev`、`php artisan` 等。
+
+### 启动 nginx
+
+
+```
+docker run -d \
+--name nginx \
+--network www-net \
+--restart unless-stopped \
+-p 8081:80 \
+-v /var/www:/var/www \
+-v ~/docker-build/nginx/conf:/etc/nginx/conf.d \
+-v /etc/localtime:/etc/localtime:ro \
+nginx-custom:latest
+```
+
+`-p 8081:80`：WSL 的 8081 端口映射容器 80；Win10 浏览器访问 `http://WSL_IP:8081`
+
+获取 WSL2 IP（Ubuntu 内执行）
+> hostname -I
+
+示例输出：`172.27.xxx.xxx`，Win10 浏览器访问 `http://172.27.xxx.xxx:8081`
+
+### 启动 mysql8
+
+端口映射，Win10 Navicat 可连
+
+```
+docker run -d \
+--name mysql8 \
+--network www-net \
+--restart unless-stopped \
+-p 3306:3306 \
+-v ~/docker-data/mysql:/var/lib/mysql \
+-e MYSQL_ROOT_PASSWORD=123456 \
+-e MYSQL_DATABASE=catchdb \
+-e MYSQL_ROOT_HOST=% \
+mysql8:latest
+```
+
+- Win10 Navicat 连接：
+  主机：WSL 的 IP，端口 3306，用户 root，密码 123456
+- php 容器内连接数据库 host：`mysql8`（网桥内直接容器名）
+
+### 启动 redis
+
+```
+docker run -d \
+--name redis \
+--network www-net \
+--restart unless-stopped \
+-p 6379:6379 \
+-v ~/docker-data/redis:/data \
+redis:latest redis-server --appendonly yes
+```
+
+- Win10 Redis 客户端：地址 WSLIP:6379，无密码
+- php 容器内连接 redis host：`redis`
+
+查看所有运行容器：
+```
+docker ps -a
+```
+
+## catchadmin 项目部署
+
+项目部署 & 配置示例
+
+拉取项目到 `/var/www/catchadmin`
+```
+# 进入php容器
+docker exec -it php85 bash
+cd /var/www
+# 拉取catchadmin代码
+git clone 项目地址 catchadmin
+cd catchadmin
+# 复制env
+cp .env.example .env
+```
+
+.env 关键配置（容器网桥通信）
+```
+APP_URL=http://WSLIP:8081
+DB_CONNECTION=mysql
+DB_HOST=mysql8
+DB_PORT=3306
+DB_DATABASE=catchdb
+DB_USERNAME=root
+DB_PASSWORD=123456
+
+REDIS_HOST=redis
+REDIS_PORT=6379
+```
+
+然后执行安装：
+```
+composer install
+php artisan catch:install
+```
+
+前端 web 目录 yarn dev 热启动：
+```
+cd web
+yarn install
+yarn dev
+```
+
+vite 热服务需要端口映射！如果要宿主机访问 vite，启动 php 的时候追加 `-p 10086:10086`
+
+Windows 修改 hosts（可选，想用 catch.test 域名访问）
+
+Win10 记事本管理员打开：
+`C:\Windows\System32\drivers\etc\hosts`
+追加一行：
+```
+172.27.xxx.xxx catch.test
+```
+
+浏览器访问 `http://catch.test:8081`
+
+## 常用维护命令
+
+停止 / 删除单个容器（不会删镜像）
+```
+docker stop php85
+docker rm php85
+```
+
+查看容器日志
+```
+docker logs -f nginx
+```
+
+重建镜像（修改 Dockerfile 后）
+```
+cd ~/docker-build/php85
+docker build -t php85:latest .
+```
+
+网桥信息
+```
+docker network inspect www-net
+```
+
+## 坑点说明
+
+1. **WSL2 重启后 IP 会变！**
+  每次电脑重启，WSL 的 IP 会变化，Navicat、浏览器、hosts 都要重新填新 IP；
+  解决方案：或者 Windows 用 WSL 的 hostname 访问：`http://ubuntu:8081`（部分环境支持）
+2. 文件权限：`\\wsl.localhost\Ubuntu\var\www` 在 Windows 直接编辑文件没问题，但是 php 写入（日志、缓存）注意 Linux 权限，必要时 `chmod -R 777 /var/www/catchadmin/storage`
+3. 容器互通：**只有加入同一个 www-net 网桥，才能用容器名字通信**，不在网桥里是 ping 不通的
+4. 端口冲突：如果宿主机（WSL）本身占用 80/3306，改 - p 后面的端口，例如 `-p 3307:3306`
+5. swoole、redis 扩展编译：php8.5 新版本 pecl 偶尔版本兼容问题，编译失败可以换 redis/swoole 指定版本 `pecl install redis-6.1.0`
+
+## 访问链路总结
+
+1. Win10 浏览器 → WSL2 IP:8081 → nginx 容器 → 网桥 www-net → php85 容器（fpm）
+2. php85 容器 → 网桥 → mysql8 /redis 容器
+3. Win10 Navicat/RDM → WSL2 IP:3306 / 6379 → 转发到 mysql、redis 容器
+
+## 一键启动脚本
+
+### 不删除旧容器
+
+下面这个脚本：**不主动stop、不rm容器**，只尝试启动已存在的容器；容器本来就在运行则跳过，不存在会提示，不会新建容器（适合WSL开机后一键拉起原有容器）。
+文件名：`~/restart_all.sh`
+
+```bash
+#!/bin/bash
+set -e
+
+echo "==================== 批量启动已有容器 ===================="
+containers=("php85" "nginx" "mysql8" "redis")
+
+for c in "${containers[@]}"; do
+    if docker inspect "$c" >/dev/null 2>&1; then
+        status=$(docker inspect --format '{{.State.Running}}' "$c")
+        if [ "$status" = "true" ]; then
+            echo "[*] $c 已经在运行，跳过"
+        else
+            echo "[+] 启动 $c"
+            docker start "$c"
+        fi
+    else
+        echo "[!] 容器 $c 不存在，跳过（需要先run创建）"
+    fi
+done
+
+echo -e "\n==================== 完成 ===================="
+WSL_IP=$(hostname -I | awk '{print $1}')
+echo "WSL IP: $WSL_IP"
+echo "网站访问：http://${WSL_IP}:8081"
+echo "Navicat：${WSL_IP}:3306  root / 123456"
+echo "Redis：${WSL_IP}:6379"
+echo "进入php容器：docker exec -it php85 bash"
+```
+
+使用方式
+
+1. 写入文件
+```bash
+nano ~/restart_all.sh
+```
+粘贴代码，`Ctrl+O` 保存，`Ctrl+X` 退出
+2. 加执行权限
+```bash
+chmod +x ~/restart_all.sh
+```
+3. 一键拉起
+```bash
+./restart_all.sh
+```
+
+配套：只停止、不删除的脚本 `~/stop_all.sh`（之前的优化版）
+```bash
+#!/bin/bash
+echo "==================== 批量停止容器 ===================="
+containers=("php85" "nginx" "mysql8" "redis")
+for c in "${containers[@]}"; do
+    if docker inspect "$c" >/dev/null 2>&1; then
+        echo "[+] 停止 $c"
+        docker stop "$c"
+    else
+        echo "[!] $c 不存在"
+    fi
+done
+echo "全部停止完毕"
+```
+```bash
+chmod +x ~/stop_all.sh
+./stop_all.sh
+```
+
+逻辑说明
+- 只会执行 `docker start`，**不会执行 docker run，不会重建、不会删除容器**
+- 容器已经在运行 → 跳过
+- 容器存在但是停止状态 → 启动
+- 容器从来没创建过 → 提示跳过
+- 网桥 `www-net` 在第一次 `docker run` 创建容器的时候就已经加入了，start 不需要重新处理网络
+
+> 适用场景：WSL2关机/重启后，容器全部stop了，执行这个脚本一键恢复整套环境，原有数据、挂载、配置全部保留。
+
+### 删除旧容器
+
+下面这份 bash 脚本，**不使用 docker-compose**，按顺序创建网桥、依次启动 4 个容器，每次启动前会先停止+删除旧同名容器（避免名称冲突），直接在 Ubuntu（WSL2）里面运行。
+
+> 脚本存放位置：`~/start_all.sh`
+> 注意：之前已经构建好四个镜像：`php85:latest`、`nginx-custom:latest`、`mysql8:latest`、`redis:latest`
+> 网桥名字：`www-net`
+
+```bash
+#!/bin/bash
+set -e
+
+echo "==================== 开始启动容器 ===================="
+# 1. 创建网桥（不存在才创建，存在会跳过报错）
+if ! docker network inspect www-net >/dev/null 2>&1; then
+    echo "[+] 创建网桥 www-net"
+    docker network create www-net
+else
+    echo "[*] 网桥 www-net 已存在，跳过创建"
+fi
+
+# 停止并删除旧容器
+echo "[+] 清理旧容器（如果存在）"
+docker stop php85 nginx mysql8 redis 2>/dev/null || true
+docker rm php85 nginx mysql8 redis 2>/dev/null || true
+
+# 2. 启动 php85
+echo "[+] 启动 php85 容器"
+docker run -d \
+--name php85 \
+--network www-net \
+--restart unless-stopped \
+-v /var/www:/var/www \
+-v /etc/localtime:/etc/localtime:ro \
+php85:latest
+
+# 3. 启动 nginx
+echo "[+] 启动 nginx 容器"
+docker run -d \
+--name nginx \
+--network www-net \
+--restart unless-stopped \
+-p 8081:80 \
+-v /var/www:/var/www \
+-v ~/docker-build/nginx/conf:/etc/nginx/conf.d \
+-v /etc/localtime:/etc/localtime:ro \
+nginx-custom:latest
+
+# 4. 启动 mysql8
+echo "[+] 启动 mysql8 容器"
+docker run -d \
+--name mysql8 \
+--network www-net \
+--restart unless-stopped \
+-p 3306:3306 \
+-v ~/docker-data/mysql:/var/lib/mysql \
+-e MYSQL_ROOT_PASSWORD=123456 \
+-e MYSQL_DATABASE=catchdb \
+-e MYSQL_ROOT_HOST=% \
+mysql8:latest
+
+# 5. 启动 redis
+echo "[+] 启动 redis 容器"
+docker run -d \
+--name redis \
+--network www-net \
+--restart unless-stopped \
+-p 6379:6379 \
+-v ~/docker-data/redis:/data \
+redis:latest redis-server --appendonly yes
+
+echo -e "\n==================== 启动完成 ===================="
+echo "查看容器列表：docker ps"
+WSL_IP=$(hostname -I | awk '{print $1}')
+echo "WSL IP: $WSL_IP"
+echo "浏览器访问地址：http://${WSL_IP}:8081"
+echo "Navicat连接：${WSL_IP}:3306  root / 123456"
+echo "Redis客户端连接：${WSL_IP}:6379"
+echo "进入php容器：docker exec -it php85 bash"
+```
+
+使用步骤
+
+1. 在Ubuntu终端写入文件
+```bash
+nano ~/start_all.sh
+```
+粘贴全部内容，`Ctrl+O` 保存，`Ctrl+X` 退出
+
+2. 赋予执行权限
+```bash
+chmod +x ~/start_all.sh
+```
+
+3. 一键启动
+```bash
+./start_all.sh
+```
+
+配套：停止全部容器脚本 `~/stop_all.sh`
+
+```bash
+#!/bin/bash
+echo "[+] 停止所有容器"
+docker stop php85 nginx mysql8 redis
+echo "已停止"
+```
+```bash
+chmod +x ~/stop_all.sh
+./stop_all.sh
+```
+
+配套：删除全部容器脚本 `~/clean_all_container.sh`（只删容器，镜像、数据卷保留）
+
+```bash
+#!/bin/bash
+echo "[+] 删除容器"
+docker stop php85 nginx mysql8 redis 2>/dev/null || true
+docker rm php85 nginx mysql8 redis 2>/dev/null || true
+echo "容器清理完成"
+```
+```bash
+chmod +x ~/clean_all_container.sh
+./clean_all_container.sh
+```
+
+补充说明
+
+1. 如果你需要前端 vite `yarn dev` 热更新，需要在 php85 的 run 命令里增加端口映射 `-p 10086:10086`，我给你改好 php85 那一段，替换脚本里php85部分即可：
+```bash
+# 2. 启动 php85（带vite端口映射版本）
+echo "[+] 启动 php85 容器（带10086 vite端口）"
+docker run -d \
+--name php85 \
+--network www-net \
+--restart unless-stopped \
+-p 10086:10086 \
+-v /var/www:/var/www \
+-v /etc/localtime:/etc/localtime:ro \
+php85:latest
+```
+2. 脚本只会**删除容器**，mysql、redis的数据挂载在 `~/docker-data/`，不会丢失；镜像也不会删除。
+3. WSL2 重启后，直接执行 `./start_all.sh` 拉起整套环境即可。
+
+如果你想要，我再给一个**重建镜像+一键拉起**的合并脚本（修改Dockerfile后一键重新build+启动）。
+
+
+
+
+
+
 
 
 
