@@ -22,7 +22,7 @@ WSL2的安装可以看一下 <https://ibaiyang.github.io/blog/linux/2021/08/28/W
 > 2. nginx 容器（独立 Dockerfile）
 > 3. mysql8.0 容器（独立 Dockerfile）
 > 4. redis 容器（独立 Dockerfile）
-> 镜像加速源：`https://registry.docker-cn.com,https://docker.mirrors.ustc.edu.cn,https://docker.xuanyuan.me,https://docker.1ms.run,https://docker.m.daocloud.io`
+> 镜像加速源：`https://docker.mirrors.ustc.edu.cn,https://docker.xuanyuan.me,https://docker.1ms.run,https://docker.m.daocloud.io`
 > 目标：Win10 浏览器访问项目、Win10 客户端（Navicat/DBeaver、Redis Desktop Manager）直连 mysql、redis
 > 前置重点：WSL2 的网络是 NAT 模式，Win10 访问容器：**容器端口映射到 WSL2 的端口，Win10 访问 WSL2 的 IP + 端口**；容器之间靠网桥 `www-net` 用容器名互相通信。
 
@@ -258,6 +258,10 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.
 
 如果想用中科大，把地址替换成：`https://mirrors.ustc.edu.cn/docker-ce/linux/ubuntu` 
 
+**安装 git（Ubuntu 系统层面 git）**
+
+> sudo apt install git -y
+
 执行过程：
 ```
 administrator@PC-20260803TFLF:~$ ll /etc/apt/
@@ -387,12 +391,6 @@ Fetched 68.3 kB in 1s (45.6 kB/s)
 70 packages can be upgraded. Run 'apt list --upgradable' to see them.
 Notice: Some sources can be modernized. Run 'apt modernize-sources' to do so.
 administrator@PC-20260803TFLF:~$
-```
-
-安装 git（Ubuntu 系统层面 git）：
-> sudo apt install git -y
-
-```
 administrator@PC-20260803TFLF:~$ sudo apt install git -y
 git is already the newest version (1:2.53.0-1ubuntu1.2).
 git set to manually installed.
@@ -414,20 +412,35 @@ administrator@PC-20260803TFLF:~$
 sudo tee /etc/docker/daemon.json <<-'EOF'
 {
   "registry-mirrors": [
-    "https://registry.docker-cn.com",
-    "https://docker.mirrors.ustc.edu.cn",
-    "https://docker.xuanyuan.me",
-    "https://docker.1ms.run",
-    "https://docker.m.daocloud.io"
+    "https://hub.rat.dev",
+    "https://docker.chenby.cn"
   ]
 }
 EOF
 ```
 
+备用的地址有，可能不一定有用：
+- https://docker.mirrors.ustc.edu.c
+- https://registry.docker-cn.com
+- https://docker.xuanyuan.me
+- https://docker.1ms.run
+- https://docker.m.daocloud.io
+
 补充区分一句话：
 - apt 源：Ubuntu 系统软件包（git、gcc、lib 库）
 - docker-ce 源：**docker 本身的安装包**（docker-ce，你现在下载慢的就是它）
 - daemon.json registry-mirrors：`docker pull` 拉镜像加速（php、nginx、mysql 这些镜像）
+
+上面配置的 docker-ce 源 的国内镜像加速器，地址总是会各种失效，可以选择直接使用官网源：
+```
+sudo tee /etc/docker/daemon.json <<-'EOF'
+{
+  "registry-mirrors": []
+}
+EOF
+```
+
+或者直接使用docker拉取一个Linux镜像，构建容器后在这个容器内搭建PHP环境，然后再把这个容器打包成镜像保存起来供下次使用。
 
 重启 docker：
 > sudo systemctl daemon-reload
@@ -440,7 +453,8 @@ cat /etc/apt/sources.list.d/docker.list
 # 看加速器
 cat /etc/docker/daemon.json
 # 测试
-docker info
+sudo docker info
+sudo docker version
 ```
 
 WSL2 的 systemctl 默认支持（新版 Ubuntu），如果重启 docker 提示失败，用：
@@ -577,21 +591,15 @@ administrator@PC-20260803TFLF:~$ sudo tee /etc/docker/daemon.json <<-'EOF'
 
   "re> {
 >   "registry-mirrors": [
->     "https://registry.docker-cn.com",
->     "https://docker.mirrors.ustc.edu.cn",
->     "https://docker.xuanyuan.me",
->     "https://docker.1ms.run",
-docker.m>     "https://docker.m.daocloud.io"
+>     "https://hub.rat.dev",
+>     "https://docker.chenby.cn",
 >   ]
 > }
 > EOF
 {
   "registry-mirrors": [
-    "https://registry.docker-cn.com",
-    "https://docker.mirrors.ustc.edu.cn",
-    "https://docker.xuanyuan.me",
-    "https://docker.1ms.run",
-    "https://docker.m.daocloud.io"
+    "https://hub.rat.dev",
+    "https://docker.chenby.cn",
   ]
 }
 administrator@PC-20260803TFLF:~$
@@ -610,15 +618,51 @@ administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ cat /etc/docker/daemon.json
 {
   "registry-mirrors": [
-    "https://registry.docker-cn.com",
-    "https://docker.mirrors.ustc.edu.cn",
-    "https://docker.xuanyuan.me",
-    "https://docker.1ms.run",
-    "https://docker.m.daocloud.io"
+    "https://hub.rat.dev",
+    "https://docker.chenby.cn",
   ]
 }
 administrator@PC-20260803TFLF:~$
-administrator@PC-20260803TFLF:~$ docker info
+
+administrator@PC-20260803TFLF:~$ docker ps -a
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker ps -a
+[sudo: authenticate] Password:
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run --rm hello-world
+Unable to find image 'hello-world:latest' locally
+administrator@PC-20260803TFLF:~$ sudo docker version
+Client: Docker Engine - Community
+ Version:           29.10.1
+ API version:       1.57
+ Go version:        go1.27.4
+ Git commit:        c48360f
+ Built:             Tue Nov 24 19:44:28 2026
+ OS/Arch:           linux/amd64
+ Context:           default
+
+Server: Docker Engine - Community
+ Engine:
+  Version:          29.10.1
+  API version:      1.57 (minimum version 1.40)
+  Go version:       go1.27.4
+  Git commit:       54cd494
+  Built:            Tue Nov 24 19:44:30 2026
+  OS/Arch:          linux/amd64
+  Experimental:     false
+ containerd:
+  Version:          v2.4.2
+  GitCommit:        b7a25261e029d68978bbf290df0a62fc819b3c51
+ runc:
+  Version:          1.5.3
+  GitCommit:        v1.5.3-0-g46365c62
+ docker-init:
+  Version:          0.19.0
+  GitCommit:        de40ad0
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker info
 Client: Docker Engine - Community
  Version:    29.10.1
  Context:    default
@@ -632,18 +676,60 @@ Client: Docker Engine - Community
     Path:     /usr/libexec/docker/cli-plugins/docker-compose
 
 Server:
-permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
-administrator@PC-20260803TFLF:~$
-administrator@PC-20260803TFLF:~$ docker ps -a
-permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
-administrator@PC-20260803TFLF:~$
-administrator@PC-20260803TFLF:~$ sudo docker ps -a
-[sudo: authenticate] Password:
-CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
-administrator@PC-20260803TFLF:~$
-administrator@PC-20260803TFLF:~$ sudo docker run --rm hello-world
-Unable to find image 'hello-world:latest' locally
+ Containers: 0
+  Running: 0
+  Paused: 0
+  Stopped: 0
+ Images: 0
+ Server Version: 29.10.1
+ Storage Driver: overlayfs
+  driver-type: io.containerd.snapshotter.v1
+ Logging Driver: json-file
+ Cgroup Driver: systemd
+ Cgroup Version: 2
+ Plugins:
+  Volume: local
+  Network: bridge host ipvlan macvlan null overlay
+  Log: awslogs fluentd gcplogs gelf journald json-file local splunk syslog
+ CDI spec directories:
+  /etc/cdi
+  /var/run/cdi
+ Swarm: inactive
+ Runtimes: runc io.containerd.runc.v2
+ Default Runtime: runc
+ Init Binary: docker-init
+ containerd version: b7a25261e029d68978bbf290df0a62fc819b3c51
+ runc version: v1.5.3-0-g46365c62
+ init version: de40ad0
+ Security Options:
+  seccomp
+   Profile: builtin
+  cgroupns
+ Kernel Version: 6.18.33.2-microsoft-standard-WSL2
+ Operating System: Ubuntu 26.04.1 LTS
+ OSType: linux
+ Architecture: x86_64
+ CPUs: 16
+ Total Memory: 23.4GiB
+ Name: PC-20260803TFLF
+ ID: 18e518ec-0051-41d5-b5f6-606b525cc2a9
+ Docker Root Dir: /var/lib/docker
+ Debug Mode: false
+ Experimental: false
+ Insecure Registries:
+  127.0.0.0/8
+  ::1/128
+ Registry Mirrors:
+  https://docker.mirrors.ustc.edu.cn/
+  https://docker.xuanyuan.me/
+  https://docker.1ms.run/
+  https://docker.m.daocloud.io/
+ Live Restore Enabled: false
+ Firewall Backend: iptables
+  EnableUserlandProxy: true
+  UserlandProxyPath: /usr/bin/docker-proxy
 
+administrator@PC-20260803TFLF:~$
 ^Cadministrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ docker network create www-net
@@ -661,8 +747,440 @@ f023b137c8c6   www-net   bridge    local
 administrator@PC-20260803TFLF:~$
 ```
 
+## LNMP 安装
 
+编写 4 套独立 Dockerfile（分开目录存放）。建议目录结构（Ubuntu 内）：
+```
+~/docker-build/
+├── php85/
+│   └── Dockerfile
+├── nginx/
+│   └── Dockerfile
+├── mysql8/
+│   └── Dockerfile
+└── redis/
+    └── Dockerfile
+```
 
+执行过程：
+```
+administrator@PC-20260803TFLF:~$ sudo cat /etc/passwd
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
+bin:x:2:2:bin:/bin:/usr/sbin/nologin
+sys:x:3:3:sys:/dev:/usr/sbin/nologin
+sync:x:4:65534:sync:/bin:/bin/sync
+games:x:5:60:games:/usr/games:/usr/sbin/nologin
+man:x:6:12:man:/var/cache/man:/usr/sbin/nologin
+lp:x:7:7:lp:/var/spool/lpd:/usr/sbin/nologin
+mail:x:8:8:mail:/var/mail:/usr/sbin/nologin
+news:x:9:9:news:/var/spool/news:/usr/sbin/nologin
+uucp:x:10:10:uucp:/var/spool/uucp:/usr/sbin/nologin
+proxy:x:13:13:proxy:/bin:/usr/sbin/nologin
+www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin
+backup:x:34:34:backup:/var/backups:/usr/sbin/nologin
+list:x:38:38:Mailing List Manager:/var/list:/usr/sbin/nologin
+irc:x:39:39:ircd:/run/ircd:/usr/sbin/nologin
+_apt:x:42:65534::/nonexistent:/usr/sbin/nologin
+nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
+systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
+dhcpcd:x:996:996:DHCP Client Daemon:/usr/lib/dhcpcd:/bin/false
+messagebus:x:995:995:System Message Bus:/nonexistent:/usr/sbin/nologin
+syslog:x:100:101::/nonexistent:/usr/sbin/nologin
+systemd-resolve:x:989:989:systemd Resolver:/:/usr/sbin/nologin
+_chrony:x:988:988:Chrony Daemon:/var/lib/chrony:/usr/sbin/nologin
+landscape:x:101:103::/var/lib/landscape:/usr/sbin/nologin
+polkitd:x:987:987:User for polkitd:/:/usr/sbin/nologin
+administrator:x:1000:1000::/home/administrator:/bin/bash
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ pwd
+/home/administrator
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ ll /home
+total 12
+drwxr-xr-x  3 root          root          4096 Nov 25 13:47 ./
+drwxr-xr-x 19 root          root          4096 Nov 25 13:46 ../
+drwxr-x---  5 administrator administrator 4096 Dec  3 11:35 administrator/
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ mkdir docker-build
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ cd docker-build
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ mkdir ./php85
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ touch ./php85/Dockerfile
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ mkdir ./nginx
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ touch ./nginx/Dockerfile
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ mkdir ./mysql8
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ touch ./mysql8/Dockerfile
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ mkdir ./redis
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ touch ./redis/Dockerfile
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ ll
+total 24
+drwxr-xr-x 6 administrator administrator 4096 Dec  3 13:57 ./
+drwxr-x--- 6 administrator administrator 4096 Dec  3 13:54 ../
+drwxr-xr-x 2 administrator administrator 4096 Dec  3 13:57 mysql8/
+drwxr-xr-x 2 administrator administrator 4096 Dec  3 13:56 nginx/
+drwxr-xr-x 2 administrator administrator 4096 Dec  3 13:55 php85/
+drwxr-xr-x 2 administrator administrator 4096 Dec  3 13:57 redis/
+administrator@PC-20260803TFLF:~/docker-build$
+administrator@PC-20260803TFLF:~/docker-build$ ll ./php85
+total 8
+drwxr-xr-x 2 administrator administrator 4096 Dec  3 13:55 ./
+drwxr-xr-x 6 administrator administrator 4096 Dec  3 13:57 ../
+-rw-r--r-- 1 administrator administrator    0 Dec  3 13:55 Dockerfile
+administrator@PC-20260803TFLF:~/docker-build$
+```
+
+逐个写 Dockerfile。
+
+### php85
+
+* 基础镜像：php:8.5-fpm
+* 需要扩展：opcache、bcmath、gd、intl、mysqli、pdo_mysql、zip、redis、swoole
+* 附带：composer、nodejs22、npm、yarn、git
+
+Dockerfile：
+```
+FROM php:8.5-fpm
+
+# 时区
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libfreetype6-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
+    libzip-dev \
+    libicu-dev \
+    libonig-dev \
+    tzdata \
+    git \
+    unzip \
+    curl \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# 编译gd
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg
+
+# 安装 PHP 扩展，安装后默认是开启的
+RUN docker-php-ext-install -j$(nproc) \
+    bcmath \
+    gd \
+    intl \
+    mysqli \
+    pdo_mysql \
+    zip
+
+# 手动生成扩展加载ini，解决php8.5下不自动生成ini的bug
+RUN echo "extension=bcmath.so" > /usr/local/etc/php/conf.d/20-bcmath.ini \
+    && echo "extension=gd.so" > /usr/local/etc/php/conf.d/20-gd.ini \
+    && echo "extension=intl.so" > /usr/local/etc/php/conf.d/20-intl.ini \
+    && echo "extension=mysqli.so" > /usr/local/etc/php/conf.d/20-mysqli.ini \
+    && echo "extension=pdo_mysql.so" > /usr/local/etc/php/conf.d/20-pdo_mysql.ini \
+    && echo "extension=zip.so" > /usr/local/etc/php/conf.d/20-zip.ini
+
+# ctype、fileinfo、mbstring 原生自带并默认开启
+
+# opcache 配置，直接写入自定义ini
+RUN echo "zend_extension=opcache.so" > /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.enable_cli=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.memory_consumption=128" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.max_accelerated_files=15000" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.max_wasted_percentage=10" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.revalidate_freq=60" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.validate_timestamps=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
+    && echo "opcache.save_comments=1" >> /usr/local/etc/php/conf.d/99-custom.ini
+
+# 安装 Redis 扩展
+RUN pecl install redis-6.3.0
+# 启用 Redis 扩展
+RUN docker-php-ext-enable redis
+RUN echo "extension=redis.so" >> /usr/local/etc/php/conf.d/20-redis.ini
+
+# 安装 composer （从 Docker 镜像内直接复制二进制）
+COPY --from=composer/composer:2-bin /composer /usr/bin/composer
+RUN chmod +x /usr/bin/composer
+# 优先官方源，如果需要可配置国内镜像源（建议在容器内进行修改）
+RUN composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/
+
+# 安装 Node
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# 配置npm镜像源为npmmirror，并下载yarn的镜像及配置镜像源
+RUN npm config set registry https://registry.npmmirror.com \
+    && npm install -g yarn \
+    && yarn config set registry https://registry.npmmirror.com \
+    && yarn config set sass_binary_site https://npmmirror.com/mirrors/node-sass/ \
+    && yarn config set ignore-engines true
+
+# 工作目录
+WORKDIR /var/www
+
+# 开放fpm端口
+EXPOSE 9000
+```
+
+构建命令：
+```
+cd ~/docker-build/php85
+docker build -t php85:latest .
+```
+
+php的构建是出问题最多的地方，具体问题具体解决。这里构建时间很长，至少要半小时以上。
+
+执行过程：
+```
+ => [internal] load metadata for docker.io/composer/composer:2-bin                                  37.0s
+ => [internal] load metadata for docker.io/library/php:8.5-fpm                                      31.5s
+ => [internal] load .dockerignore                                                                    0.0s
+ => => transferring context: 2B                                                                      0.0s
+ => [stage-0  1/16] FROM docker.io/library/php:8.5-fpm@sha256:d553ecd923f2c205b416b0823015d9dc15  7781.3s
+ => => resolve docker.io/library/php:8.5-fpm@sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9ed  0.0s
+ => => sha256:12eacbaf8bce15f2fd938794501f1abbbc8f8c5183dd32506a3ef9d59a90342e 9.26kB / 9.26kB       2.1s
+ => => sha256:bac08ef61bcbe6bb75c85fc9a8f28cf8122a8ca3859e6d3fd5c2cd11eb39a591 244B / 244B           2.1s
+ => => sha256:3d603721c2416bf9a67d2e62a007440150cdef421cb6d9153ec606aeddb59fcd 2.45kB / 2.45kB       2.1s
+ => => sha256:b80264f63a50747681cfed955a583690f0012a6e741c0524e2cd8cf4d1df319a 15.34MB / 15.34MB    99.6s
+ => => sha256:4496679863fd9d29a48d2c3b47134b2f0cb90f2974efffff969c612bb31eea7f 485B / 485B           1.2s
+ => => sha256:b673d607733f25f2415c4785e93364001013279a2d25de8b01f442e9520fae9e 14.75MB / 14.75MB   146.6s
+ => => sha256:ffe37452aa0010a33a9e5e06a329d2aa678152892c4bd4ca37ae5418db6c56ba 223B / 223B           1.2s
+ => => sha256:42e719b7b64e66ab19fc8396b89818636210b95aed510afbe29fff750e3839 117.84MB / 117.84MB  7773.4s
+ => => sha256:d02f3ffa05ad356f0f8c20e08104996a198bc37d1d2032026f3beac364256552 225B / 225B           1.5s
+ => => extracting sha256:d02f3ffa05ad356f0f8c20e08104996a198bc37d1d2032026f3beac364256552            0.0s
+ => => extracting sha256:42e719b7b64e66ab19fc8396b89818636210b95aed510afbe29fff750e3839d2            2.6s
+ => => extracting sha256:ffe37452aa0010a33a9e5e06a329d2aa678152892c4bd4ca37ae5418db6c56ba            0.0s
+ => => extracting sha256:b673d607733f25f2415c4785e93364001013279a2d25de8b01f442e9520fae9e            0.1s
+ => => extracting sha256:4496679863fd9d29a48d2c3b47134b2f0cb90f2974efffff969c612bb31eea7f            0.0s
+ => => extracting sha256:b80264f63a50747681cfed955a583690f0012a6e741c0524e2cd8cf4d1df319a            0.5s
+ => => extracting sha256:3d603721c2416bf9a67d2e62a007440150cdef421cb6d9153ec606aeddb59fcd            0.0s
+ => => extracting sha256:bac08ef61bcbe6bb75c85fc9a8f28cf8122a8ca3859e6d3fd5c2cd11eb39a591            0.0s
+ => => extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1            0.0s
+ => => extracting sha256:12eacbaf8bce15f2fd938794501f1abbbc8f8c5183dd32506a3ef9d59a90342e            0.0s
+ => FROM docker.io/composer/composer:2-bin@sha256:2990de2e55e336422625cdac47b76dcf66a19e5b624d9c8b2  8.0s
+ => => resolve docker.io/composer/composer:2-bin@sha256:2990de2e55e336422625cdac47b76dcf66a19e5b624  0.0s
+ => => sha256:3014aedd6974b0cfaa114b0c6cca556ebd6c9aa725528607e8cb3715466d0cbb 880.86kB / 880.86kB   7.9s
+ => => extracting sha256:3014aedd6974b0cfaa114b0c6cca556ebd6c9aa725528607e8cb3715466d0cbb            0.0s
+ => [stage-0  2/16] RUN ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && echo Asia/Shang  0.6s
+ => [stage-0  3/16] RUN apt-get update && apt-get install -y --no-install-recommends     libfreety  10.9s
+ => [stage-0  4/16] RUN docker-php-ext-configure gd --with-freetype --with-jpeg                      3.0s
+ => [stage-0  5/16] RUN docker-php-ext-install -j$(nproc)     bcmath     gd     intl     mysqli     35.5s
+ => [stage-0  6/16] RUN echo "extension=bcmath.so" > /usr/local/etc/php/conf.d/20-bcmath.ini     &&  0.2s
+ => [stage-0  7/16] RUN echo "zend_extension=opcache.so" > /usr/local/etc/php/conf.d/99-custom.ini   0.3s
+ => [stage-0  8/16] RUN pecl install redis-6.3.0                                                    18.4s
+ => [stage-0  9/16] RUN docker-php-ext-enable redis                                                  0.2s
+ => [stage-0 10/16] RUN echo "extension=redis.so" >> /usr/local/etc/php/conf.d/20-redis.ini          0.2s
+ => [stage-0 11/16] COPY --from=composer/composer:2-bin /composer /usr/bin/composer                  0.1s
+ => [stage-0 12/16] RUN chmod +x /usr/bin/composer                                                   0.2s
+ => [stage-0 13/16] RUN composer config -g repo.packagist composer https://mirrors.aliyun.com/compo  0.3s
+ => [stage-0 14/16] RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash -     && apt-get i  20.3s
+ => [stage-0 15/16] RUN npm config set registry https://registry.npmmirror.com     && npm install -  1.7s
+ => [stage-0 16/16] WORKDIR /var/www                                                                 0.1s
+ => exporting to image                                                                              10.7s
+ => => exporting layers                                                                              6.2s
+ => => exporting manifest sha256:53f5dd79c507104c73b0be883bd9ff8db481def4da9fda586111e7c88f79972f    0.0s
+ => => exporting config sha256:f275d67e6316c115569d97ca6246c70bcb307a4f3d85c13d6b45f0902823fdc9      0.0s
+ => => exporting attestation manifest sha256:22f27e0df21e37badb0015e89b712da3612d90601c1a3fa2041b24  0.0s
+ => => exporting manifest list sha256:562596fa2589a2e4e2bbe238f26e8e1cbb7de4453e35a9bf2e6656af0b955  0.0s
+ => => naming to docker.io/library/php85:latest                                                      0.0s
+ => => unpacking to docker.io/library/php85:latest                                                   4.3s
+administrator@PC-20260803TFLF:~/docker-build/php85$
+administrator@PC-20260803TFLF:~/docker-build/php85$
+administrator@PC-20260803TFLF:~/docker-build/php85$ sudo docker images
+[sudo: authenticate] Password:
+                                                                                      i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+mysql8:latest   d696d7c03fb7       1.09GB          234MB
+nginx:latest    ac49758c50a4        239MB         63.6MB
+php85:latest    562596fa2589       1.55GB          341MB
+redis:latest    9ce3b4536b02         58MB         16.4MB
+administrator@PC-20260803TFLF:~/docker-build/php85$
+```
+
+### nginx
+
+Dockerfile：
+```
+FROM nginx:stable
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# 把默认配置目录暴露，方便WSL挂载
+WORKDIR /var/www
+EXPOSE 80 443
+```
+
+构建命令：
+```
+cd ~/docker-build/nginx
+docker build -t nginx:latest .
+```
+
+**配套：webadmin nginx 站点配置（webadmin.conf）**
+
+放到 Ubuntu 某个目录，比如 `~/docker-build/nginx/conf/webadmin.conf` ：
+```
+server {
+    listen 80;
+    server_name webadmin.test;
+    root /var/www/webadmin/public;
+    index index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass php85:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}
+```
+
+执行过程：
+```
+administrator@PC-20260803TFLF:~$ sudo docker images
+                                                                                i Info →   U  In Use
+IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ cd ~/docker-build/nginx
+administrator@PC-20260803TFLF:~/docker-build/nginx$
+administrator@PC-20260803TFLF:~/docker-build/nginx$ sudo docker build -t nginx:latest .
+[+] Building 295.0s (7/7) FINISHED                                                         docker:default
+ => [internal] load build definition from Dockerfile                                                 0.0s
+ => => transferring dockerfile: 244B                                                                 0.0s
+ => [internal] load metadata for docker.io/library/nginx:stable                                    218.0s
+ => [internal] load .dockerignore                                                                    0.0s
+ => => transferring context: 2B                                                                      0.0s
+ => [1/3] FROM docker.io/library/nginx:stable@sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a  76.3s
+ => => resolve docker.io/library/nginx:stable@sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a1  0.0s
+ => => sha256:8dca759e8d6f162ae92b15c3298cc79da8c841f3c75f8484bd6f1cccb6c0984a 1.40kB / 1.40kB      31.3s
+ => => sha256:6666119ed60630ef702be4ba4ecf472fa7479206fec559d9f360376214f3dbe7 1.21kB / 1.21kB      31.4s
+ => => sha256:3228aab0b81dbbfdf28db9cc1d3b74c85dedf6290d8d2f3bb7ca21170d1380b2 404B / 404B          31.3s
+ => => sha256:ee1d33bfeafb03647646c943d303ca3962d66353876f36cc60a279074e586b29 965B / 965B          31.4s
+ => => sha256:2aa14e7b2c461a6bbcbc9129ec499c564291b64972e680ef7f94d57a0c07ed8e 629B / 629B          31.5s
+ => => sha256:6ceef181c6145b27e864df5db732bcd9c1158bac884a90edda00be8d3b198923 33.76MB / 33.76MB    44.3s
+ => => sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861 29.84MB / 29.84MB    37.7s
+ => => extracting sha256:40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861            0.6s
+ => => extracting sha256:6ceef181c6145b27e864df5db732bcd9c1158bac884a90edda00be8d3b198923            0.5s
+ => => extracting sha256:2aa14e7b2c461a6bbcbc9129ec499c564291b64972e680ef7f94d57a0c07ed8e            0.0s
+ => => extracting sha256:ee1d33bfeafb03647646c943d303ca3962d66353876f36cc60a279074e586b29            0.0s
+ => => extracting sha256:3228aab0b81dbbfdf28db9cc1d3b74c85dedf6290d8d2f3bb7ca21170d1380b2            0.0s
+ => => extracting sha256:6666119ed60630ef702be4ba4ecf472fa7479206fec559d9f360376214f3dbe7            0.0s
+ => => extracting sha256:8dca759e8d6f162ae92b15c3298cc79da8c841f3c75f8484bd6f1cccb6c0984a            0.0s
+ => [2/3] RUN ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && echo Asia/Shanghai > /etc  0.4s
+ => [3/3] WORKDIR /var/www                                                                           0.0s
+ => exporting to image                                                                               0.2s
+ => => exporting layers                                                                              0.1s
+ => => exporting manifest sha256:6f212aa177cac8c11f1122f8c70ed988b9df691f4bbc70c0f58ccb5c2e792c34    0.0s
+ => => exporting config sha256:c86e7131383416b87a49bdc3a24b446239322c7573a61b4dc8c6044313675d25      0.0s
+ => => exporting attestation manifest sha256:0d946622c4402eab517c08448a7ab31008e805ae10a3bf5165fe41  0.0s
+ => => exporting manifest list sha256:ac49758c50a4e324607880d9f302777e32e4dc58b94e9d14a1726df4a4270  0.0s
+ => => naming to docker.io/library/nginx:latest                                                      0.0s
+ => => unpacking to docker.io/library/nginx:latest                                                   0.0s
+administrator@PC-20260803TFLF:~/docker-build/nginx$
+administrator@PC-20260803TFLF:~/docker-build/nginx$ cd ~/docker-build/mysql8
+administrator@PC-20260803TFLF:~/docker-build/mysql8$
+administrator@PC-20260803TFLF:~/docker-build/mysql8$ docker build -t mysql8:latest .
+ERROR: permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+administrator@PC-20260803TFLF:~/docker-build/mysql8$
+administrator@PC-20260803TFLF:~/docker-build/mysql8$ sudo docker images -a
+                                                                                      i Info →   U  In Use
+IMAGE          ID             DISK USAGE   CONTENT SIZE   EXTRA
+nginx:latest   ac49758c50a4        239MB         63.6MB
+[+] Building 236.6s (6/6) FINISHED                                                         docker:default
+ => [internal] load build definition from Dockerfile                                                 0.0s
+ => => transferring dockerfile: 170B                                                                 0.0s
+ => [internal] load metadata for docker.io/library/mysql:8.0                                       127.1s
+ => [internal] load .dockerignore                                                                    0.0s
+ => => transferring context: 2B                                                                      0.0s
+ => [1/2] FROM docker.io/library/mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e8  108.5s
+ => => resolve docker.io/library/mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e861  0.0s
+ => => sha256:96d30d9fbee877d823d9807f43df6c030983d61d7a645d0f5ac2c7154a8abd12 120B / 120B          31.3s
+ => => sha256:ab24264a27e9ec0085b30b83b81272417504c9e231d006975e9956af3526a3ab 5.33kB / 5.33kB      31.4s
+ => => sha256:49ec2dab01d93d549839d59c815b48a834beca654fc9d45a86eaddc8fd82cc5a 129.37MB / 129.37MB  46.8s
+ => => sha256:7534d1db9f8dcc7acdd28f0655c93bd0b045dee128866ff2809c833a6462eaf1 316B / 316B          31.3s
+ => => sha256:a63160a5eda1f2bc97de740813d14908519eba5d1d59da5f7f6934126d33ce17 49.93MB / 49.93MB    37.2s
+ => => sha256:4c8a3e0d4e4b216b443a3125ae3f947d8d0e9df399ba4af9bbb5823703c95c1f 335B / 335B          31.3s
+ => => sha256:297d04cfe4705c95a7d1a6abb5831e3637edfebdb6b639661c8c66ff2220cd64 2.61kB / 2.61kB      33.8s
+ => => sha256:0d74d296605b0eb8f94dd83441a08a413f4ae4f2aafa9e7d1e2da5adcdade645 6.17MB / 6.17MB      31.1s
+ => => sha256:e3e5d1ac74c19e81a17008c972f1ca25e9c4dc509307c3eee1382e7301f0f7a4 783.56kB / 783.56kB  30.6s
+ => => sha256:6ef6c7b50a938e4f81a40ed970b0a1b4d6409d55032d50c0d8a30042b484226f 884B / 884B          30.5s
+ => => sha256:edf85873f64e24f7d5f7e8a2fc498afd54aa646dbf1bc7d5a2f1bf03b096d973 47.31MB / 47.31MB    35.2s
+ => => extracting sha256:edf85873f64e24f7d5f7e8a2fc498afd54aa646dbf1bc7d5a2f1bf03b096d973            0.7s
+ => => extracting sha256:6ef6c7b50a938e4f81a40ed970b0a1b4d6409d55032d50c0d8a30042b484226f            0.0s
+ => => extracting sha256:e3e5d1ac74c19e81a17008c972f1ca25e9c4dc509307c3eee1382e7301f0f7a4            0.0s
+ => => extracting sha256:0d74d296605b0eb8f94dd83441a08a413f4ae4f2aafa9e7d1e2da5adcdade645            0.1s
+ => => extracting sha256:297d04cfe4705c95a7d1a6abb5831e3637edfebdb6b639661c8c66ff2220cd64            0.0s
+ => => extracting sha256:4c8a3e0d4e4b216b443a3125ae3f947d8d0e9df399ba4af9bbb5823703c95c1f            0.0s
+ => => extracting sha256:a63160a5eda1f2bc97de740813d14908519eba5d1d59da5f7f6934126d33ce17            0.6s
+ => => extracting sha256:7534d1db9f8dcc7acdd28f0655c93bd0b045dee128866ff2809c833a6462eaf1            0.0s
+ => => extracting sha256:49ec2dab01d93d549839d59c815b48a834beca654fc9d45a86eaddc8fd82cc5a            3.2s
+ => => extracting sha256:ab24264a27e9ec0085b30b83b81272417504c9e231d006975e9956af3526a3ab            0.0s
+ => => extracting sha256:96d30d9fbee877d823d9807f43df6c030983d61d7a645d0f5ac2c7154a8abd12            0.0s
+ => [2/2] RUN ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && echo Asia/Shanghai > /etc  0.7s
+ => exporting to image                                                                               0.1s
+ => => exporting layers                                                                              0.1s
+ => => exporting manifest sha256:3c2fb57062c16af1ec0ebfc739b59a3ab351128cc986fc6e82cd04df481f46e4    0.0s
+ => => exporting config sha256:d7dd85f0f0bcd4515d665b3b2cfcf0e7df8df5a4590c51f4b5c2edcf86405a83      0.0s
+ => => exporting attestation manifest sha256:2be245d06d5ed8d8586210f350c7de8850a092716dd149d1c28378  0.0s
+ => => exporting manifest list sha256:d696d7c03fb7fb76f91b171c8613e6d6b1bd5ff7cc435c89b6fe112432f0e  0.0s
+ => => naming to docker.io/library/mysql8:latest                                                     0.0s
+ => => unpacking to docker.io/library/mysql8:latest                                                  0.0s
+administrator@PC-20260803TFLF:~/docker-build/mysql8$
+administrator@PC-20260803TFLF:~/docker-build/mysql8$
+administrator@PC-20260803TFLF:~/docker-build/redis$ sudo docker build -t redis:latest .
+[sudo: authenticate] Password:
+[+] Building 193.0s (5/5) FINISHED                                                         docker:default
+ => [internal] load build definition from Dockerfile                                                 0.0s
+ => => transferring dockerfile: 93B                                                                  0.0s
+ => [internal] load metadata for docker.io/library/redis:7-alpine                                  126.9s
+ => [internal] load .dockerignore                                                                    0.0s
+ => => transferring context: 2B                                                                      0.0s
+ => [1/1] FROM docker.io/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4  65.6s
+ => => resolve docker.io/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4f  0.0s
+ => => sha256:4a603bc2424cb9b79e07c150a37179a1b49afa6d88f59fce2e9fac82a30dae31 600B / 600B          31.4s
+ => => sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 3.79MB / 3.79MB      32.7s
+ => => sha256:0e50696bc1504ed3be4067d4b3651539aa0d54a4b79b8cc6c10ca5140fc16607 99B / 99B            31.4s
+ => => sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 32B / 32B            31.5s
+ => => sha256:f5517944864070202c77841874121fc640a0cd8cebbfccc2625308524d0145dd 12.42MB / 12.42MB    34.0s
+ => => sha256:ad83137ff0b259c96fe2eb6dca04de6f5ace13d489c1b75e66f7b8331cf43541 200.30kB / 200.30kB  31.9s
+ => => sha256:6c0bde7286d070778d7ad43914d69f55f9408843e0ea798d5d6887fe26f68024 948B / 948B          31.5s
+ => exporting to image                                                                              65.9s
+ => => exporting layers                                                                              0.0s
+ => => exporting manifest sha256:c285197a9ca3163796cad21113ca252934e8c6be7948591c002e56812ad8ccc9    0.0s
+ => => exporting config sha256:0c1fc1033e4642b90487c1839bb97a3ee6275dd3cd84e95f7d8ce2f97a4c4507      0.0s
+ => => exporting attestation manifest sha256:6e6a80fe1458efbc78668a3616548701d7665c387c72f1c22d3836  0.0s
+ => => exporting manifest list sha256:9ce3b4536b02201cb72e895c5394a40537ad5c3398b1a23cefc422ba7a584  0.0s
+ => => naming to docker.io/library/redis:latest                                                      0.0s
+ => => unpacking to docker.io/library/redis:latest                                                  65.9s
+administrator@PC-20260803TFLF:~/docker-build/redis$
+administrator@PC-20260803TFLF:~/docker-build/redis$
+administrator@PC-20260803TFLF:~/docker-build/redis$ sudo docker images
+                                                                                      i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+mysql8:latest   d696d7c03fb7       1.09GB          234MB
+nginx:latest    ac49758c50a4        239MB         63.6MB
+redis:latest    9ce3b4536b02         58MB         16.4MB
+administrator@PC-20260803TFLF:~/docker-build/redis$
+```
 
 
 
