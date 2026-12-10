@@ -884,19 +884,18 @@ RUN docker-php-ext-install -j$(nproc) \
     pdo_mysql \
     zip
 
-# 手动生成扩展加载ini，解决php8.5下不自动生成ini的bug
-RUN echo "extension=bcmath.so" > /usr/local/etc/php/conf.d/20-bcmath.ini \
-    && echo "extension=gd.so" > /usr/local/etc/php/conf.d/20-gd.ini \
-    && echo "extension=intl.so" > /usr/local/etc/php/conf.d/20-intl.ini \
-    && echo "extension=mysqli.so" > /usr/local/etc/php/conf.d/20-mysqli.ini \
-    && echo "extension=pdo_mysql.so" > /usr/local/etc/php/conf.d/20-pdo_mysql.ini \
-    && echo "extension=zip.so" > /usr/local/etc/php/conf.d/20-zip.ini
+# 手动生成扩展加载ini，解决php8.5下不自动生成ini的bug (这里不需要，会报重复加载)
+# RUN echo "extension=bcmath.so" > /usr/local/etc/php/conf.d/20-bcmath.ini \
+#     && echo "extension=gd.so" > /usr/local/etc/php/conf.d/20-gd.ini \
+#     && echo "extension=intl.so" > /usr/local/etc/php/conf.d/20-intl.ini \
+#     && echo "extension=mysqli.so" > /usr/local/etc/php/conf.d/20-mysqli.ini \
+#     && echo "extension=pdo_mysql.so" > /usr/local/etc/php/conf.d/20-pdo_mysql.ini \
+#     && echo "extension=zip.so" > /usr/local/etc/php/conf.d/20-zip.ini
 
 # ctype、fileinfo、mbstring 原生自带并默认开启
 
-# opcache 配置，直接写入自定义ini
-RUN echo "zend_extension=opcache.so" > /usr/local/etc/php/conf.d/99-custom.ini \
-    && echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
+# opcache 配置，直接写入自定义ini。只写参数，不要写 zend_extension=opcache.so
+RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
     && echo "opcache.enable_cli=1" >> /usr/local/etc/php/conf.d/99-custom.ini \
     && echo "opcache.memory_consumption=128" >> /usr/local/etc/php/conf.d/99-custom.ini \
     && echo "opcache.max_accelerated_files=15000" >> /usr/local/etc/php/conf.d/99-custom.ini \
@@ -909,7 +908,7 @@ RUN echo "zend_extension=opcache.so" > /usr/local/etc/php/conf.d/99-custom.ini \
 RUN pecl install redis-6.3.0
 # 启用 Redis 扩展
 RUN docker-php-ext-enable redis
-RUN echo "extension=redis.so" >> /usr/local/etc/php/conf.d/20-redis.ini
+# RUN echo "extension=redis.so" >> /usr/local/etc/php/conf.d/20-redis.ini
 
 # 安装 composer （从 Docker 镜像内直接复制二进制）
 COPY --from=composer/composer:2-bin /composer /usr/bin/composer
@@ -1307,28 +1306,25 @@ docker ps -a
 
 执行过程：
 ```
-administrator@PC-20260803TFLF:~$ hostname -I
-172.21.61.8 172.17.0.1 172.18.0.1
-administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ sudo docker run -d \
 > --name redis \
-> --network www-net \
+twork ww> --network www-net \
 > --restart unless-stopped \
-88:6388> -p 6388:6388 \
+> -p 6388:6379 \
 > -v ~/docker-data/redis:/data \
 > redis:latest redis-server --appendonly yes --requirepass "123456"
-9fd1d47a9335215137c724232be472e169efbbc824f9684b62af8581970fddd7
+72d37c8bb61849f580c79127da92f26bc98db89a52d21ea68bd4fbba85198c6f
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ sudo docker run -d \
 > --name mysql8 \
 > --network www-net \
-> --restart unless-stopped \
-> -p 3307:3307 \
+rt unles> --restart unless-stopped \
+> -p 3307:3306 \
 > -v ~/docker-data/mysql:/var/lib/mysql \
 > -e MYSQL_ROOT_PASSWORD=123456 \
 > -e MYSQL_ROOT_HOST=% \
 > mysql8:latest
-d82ba08869c0aec56fc60bd5e5da58a1ab49322c6c8d47e759dbb82ddfd39128
+443f49209cc393e5bda12a52e9cecce54ea96b70d4830396ee6e97ff1c6c44f1
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ sudo docker run -d \
 > --name nginx \
@@ -1348,7 +1344,7 @@ administrator@PC-20260803TFLF:~$ sudo docker run -d \
 > -v /var/www:/var/www \
 > -v /etc/localtime:/etc/localtime:ro \
 > php85:latest
-37748c855edaca52e0e465999c7a3af702927ffdc7eae50b43b59588ce85e3a2
+66571b29c95fc3aec1009b8ee4c10529848b40795591896860091c3deaab346e
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ docker images
 permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
@@ -1362,15 +1358,591 @@ php85:latest    562596fa2589       1.55GB          341MB    U
 redis:latest    9ce3b4536b02         58MB         16.4MB    U
 administrator@PC-20260803TFLF:~$
 administrator@PC-20260803TFLF:~$ sudo docker ps -a
-CONTAINER ID   IMAGE           COMMAND                  CREATED              STATUS              PORTS                                                              NAMES
-37748c855eda   php85:latest    "docker-php-entrypoi…"   24 seconds ago       Up 24 seconds       9000/tcp                                                           php85
-27437cc43d82   nginx:latest    "/docker-entrypoint.…"   About a minute ago   Up About a minute   443/tcp, 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp                   nginx
-d82ba08869c0   mysql8:latest   "docker-entrypoint.s…"   7 minutes ago        Up 7 minutes        3306/tcp, 33060/tcp, 0.0.0.0:3307->3307/tcp, [::]:3307->3307/tcp   mysql8
-9fd1d47a9335   redis:latest    "docker-entrypoint.s…"   14 minutes ago       Up 14 minutes       6379/tcp, 0.0.0.0:6388->6388/tcp, [::]:6388->6388/tcp              redis
+CONTAINER ID   IMAGE           COMMAND                  CREATED             STATUS             PORTS                                                    NAMES
+66571b29c95f   php85:latest    "docker-php-entrypoi…"   14 seconds ago      Up 14 seconds      9000/tcp                                                 php85
+443f49209cc3   mysql8:latest   "docker-entrypoint.s…"   About an hour ago   Up About an hour   33060/tcp, 0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp   mysql8
+72d37c8bb618   redis:latest    "docker-entrypoint.s…"   About an hour ago   Up About an hour   0.0.0.0:6388->6379/tcp, [::]:6388->6379/tcp              redis
+27437cc43d82   nginx:latest    "/docker-entrypoint.…"   4 hours ago         Up 4 hours         443/tcp, 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp         nginx
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ hostname -I
+172.21.61.8 172.17.0.1 172.18.0.1
 administrator@PC-20260803TFLF:~$
 ```
 
+## 宿主机连接 
+
+查看WSL2 IP
+> hostname -I
+
+```
+administrator@PC-20260803TFLF:~$ hostname -I
+172.21.61.8 172.17.0.1 172.18.0.1
+administrator@PC-20260803TFLF:~$
+```
+
+- `172.21.61.8`：WSL 本身的网卡 IP（宿主机 Windows、WSL 内部都可以用它）
+- `172.17.0.1`：docker 默认 bridge `docker0` 的网关
+- `172.18.0.1`：自建网桥 `www-net` 的网关
+
+Windows 侧检查保留端口：
+> netsh interface ipv4 show excludedportrange protocol=tcp
+
+```
+Microsoft Windows [版本 10.0.19045.5131]
+(c) Microsoft Corporation。保留所有权利。
+
+C:\Users\Administrator>netsh interface ipv4 show excludedportrange protocol=tcp
+
+协议 tcp 端口排除范围
+
+开始端口    结束端口
+----------    --------
+      1026        1125
+      1862        1961
+      1962        2061
+     14817       14916
+     50000       50059     *
+
+* - 管理的端口排除。
+
+C:\Users\Administrator>
+```
+
+在排除范围外，可以连接。
+
+## Web 项目部署
+
+查看一下 PHP 的基本信息：
+```
+administrator@PC-20260803TFLF:~$ sudo docker exec -it php85 bash
+root@66571b29c95f:/var/www#
+root@66571b29c95f:/var/www# php -v
+PHP 8.5.13 (cli) (built: Nov 24 2026 04:21:01) (NTS)
+Copyright (c) The PHP Group
+Built by https://github.com/docker-library/php
+Zend Engine v4.5.13, Copyright (c) Zend Technologies
+    with Zend OPcache v8.5.13, Copyright (c), by Zend Technologies
+root@66571b29c95f:/var/www#
+root@66571b29c95f:/var/www# php -m
+[PHP Modules]
+bcmath
+Core
+ctype
+curl
+date
+dom
+fileinfo
+filter
+gd
+hash
+iconv
+intl
+json
+lexbor
+libxml
+mbstring
+mysqli
+mysqlnd
+openssl
+pcre
+PDO
+pdo_mysql
+pdo_sqlite
+Phar
+posix
+random
+readline
+redis
+Reflection
+session
+SimpleXML
+sodium
+SPL
+sqlite3
+standard
+tokenizer
+uri
+xml
+xmlreader
+xmlwriter
+Zend OPcache
+zip
+zlib
+
+[Zend Modules]
+Zend OPcache
+
+root@66571b29c95f:/var/www#
+root@66571b29c95f:/var/www# php -i | grep opcache.enable
+opcache.enable => On => On
+opcache.enable_cli => On => On
+opcache.enable_file_override => Off => Off
+root@66571b29c95f:/var/www#
+root@66571b29c95f:/var/www# php --ini
+Configuration File (php.ini) Path: "/usr/local/etc/php"
+Loaded Configuration File:         (none)
+Scan for additional .ini files in: "/usr/local/etc/php/conf.d"
+Additional .ini files parsed:      /usr/local/etc/php/conf.d/99-custom.ini,
+/usr/local/etc/php/conf.d/docker-fpm.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-bcmath.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-gd.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-intl.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-mysqli.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-pdo_mysql.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-redis.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-sodium.ini,
+/usr/local/etc/php/conf.d/docker-php-ext-zip.ini
+
+root@66571b29c95f:/var/www#
+```
+
 ## catchadmin 项目部署
+
+执行过程：
+```
+root@66571b29c95f:/var/www# git clone https://gitee.com/catchadmin/catchAdmin.git catchadmin
+Cloning into 'catchadmin'...
+remote: Enumerating objects: 14245, done.
+remote: Counting objects: 100% (12/12), done.
+remote: Compressing objects: 100% (12/12), done.
+remote: Total 14245 (delta 5), reused 0 (delta 0), pack-reused 14233 (from 1)
+Receiving objects: 100% (14245/14245), 11.17 MiB | 3.49 MiB/s, done.
+Resolving deltas: 100% (7519/7519), done.
+root@66571b29c95f:/var/www#
+root@66571b29c95f:/var/www# cd catchadmin
+root@66571b29c95f:/var/www/catchadmin#
+root@66571b29c95f:/var/www/catchadmin# composer config repo.packagist composer https://repo.packagist.org
+root@66571b29c95f:/var/www/catchadmin# 
+root@66571b29c95f:/var/www/catchadmin# composer install
+No composer.lock file present. Updating dependencies to latest instead of installing from lock file. See https://getcomposer.org/install for more information.
+Loading composer repositories with package information
+Updating dependencies
+Lock file operations: 151 installs, 0 updates, 0 removals
+  - Locking brianium/paratest (v7.20.0)
+  - Locking brick/math (1.0.0)
+  - Locking carbonphp/carbon-doctrine-types (3.2.1)
+  - Locking catchadmin/core (1.3.6)
+  - Locking catchadmin/plugin (1.2.1)
+  - Locking catchadmin/plugin-hook (v0.1.3)
+  - Locking catchadmin/plugin-installer (v0.1.0)
+  - Locking composer/pcre (3.4.0)
+  - Locking composer/semver (3.6.0)
+  - Locking composer/xdebug-handler (3.1.0)
+  - Locking dflydev/dot-access-data (v3.0.3)
+  - Locking doctrine/deprecations (1.2.0)
+  - Locking doctrine/inflector (2.1.1)
+  - Locking doctrine/lexer (3.0.3)
+  - Locking dragonmantank/cron-expression (v3.6.1)
+  - Locking egulias/email-validator (4.0.5)
+  - Locking ezyang/htmlpurifier (v4.19.1)
+  - Locking fakerphp/faker (v1.24.1)
+  - Locking fidry/cpu-core-counter (1.5.0)
+  - Locking filp/whoops (2.19.4)
+  - Locking fruitcake/php-cors (v1.4.0)
+  - Locking graham-campbell/result-type (v1.2.0)
+  - Locking guzzlehttp/guzzle (7.17.5)
+  - Locking guzzlehttp/promises (2.6.2)
+  - Locking guzzlehttp/psr7 (2.13.7)
+  - Locking guzzlehttp/uri-template (v2.0.1)
+  - Locking hamcrest/hamcrest-php (v3.0.0)
+  - Locking iamcal/sql-parser (v0.7)
+  - Locking intervention/gif (5.0.2)
+  - Locking intervention/image (4.4.3)
+  - Locking jean85/pretty-package-versions (2.1.1)
+  - Locking larastan/larastan (v3.16.0)
+  - Locking laravel/boost (v2.4.13)
+  - Locking laravel/framework (v13.46.0)
+  - Locking laravel/mcp (v0.9.7)
+  - Locking laravel/pail (v1.3.0)
+  - Locking laravel/pint (v1.32.3)
+  - Locking laravel/prompts (v0.3.29)
+  - Locking laravel/roster (v0.5.1)
+  - Locking laravel/sail (v1.72.0)
+  - Locking laravel/sanctum (v4.5.0)
+  - Locking laravel/serializable-closure (v2.2.0)
+  - Locking laravel/tinker (v3.2.0)
+  - Locking league/commonmark (2.10.11)
+  - Locking league/config (v1.2.0)
+  - Locking league/flysystem (3.36.0)
+  - Locking league/flysystem-local (3.35.3)
+  - Locking league/mime-type-detection (1.17.0)
+  - Locking league/uri (7.10.1)
+  - Locking league/uri-interfaces (7.10.1)
+  - Locking maatwebsite/excel (3.1.70)
+  - Locking maennchen/zipstream-php (3.2.2)
+  - Locking markbaker/complex (3.0.2)
+  - Locking markbaker/matrix (3.0.1)
+  - Locking mews/captcha (3.5.1)
+  - Locking mockery/mockery (1.6.15)
+  - Locking monolog/monolog (3.13.0)
+  - Locking myclabs/deep-copy (1.14.0)
+  - Locking nesbot/carbon (3.15.2)
+  - Locking nette/php-generator (v4.2.4)
+  - Locking nette/schema (v1.4.0)
+  - Locking nette/utils (v4.1.6)
+  - Locking nikic/php-parser (v5.10.0)
+  - Locking nunomaduro/collision (v8.9.6)
+  - Locking nunomaduro/termwind (v2.4.1)
+  - Locking overtrue/easy-sms (3.2.2)
+  - Locking pestphp/pest (v4.7.8)
+  - Locking pestphp/pest-plugin (v4.0.0)
+  - Locking pestphp/pest-plugin-arch (v4.0.2)
+  - Locking pestphp/pest-plugin-mutate (v4.0.1)
+  - Locking pestphp/pest-plugin-profanity (v4.2.1)
+  - Locking phar-io/manifest (2.0.4)
+  - Locking phar-io/version (3.2.1)
+  - Locking phpdocumentor/reflection-common (2.2.1)
+  - Locking phpdocumentor/reflection-docblock (6.0.3)
+  - Locking phpdocumentor/type-resolver (2.1.0)
+  - Locking phpoffice/phpspreadsheet (1.30.9)
+  - Locking phpoption/phpoption (1.10.0)
+  - Locking phpstan/phpdoc-parser (2.6.1)
+  - Locking phpstan/phpstan (2.4.0)
+  - Locking phpunit/php-code-coverage (12.5.8)
+  - Locking phpunit/php-file-iterator (6.0.2)
+  - Locking phpunit/php-invoker (6.0.0)
+  - Locking phpunit/php-text-template (5.0.1)
+  - Locking phpunit/php-timer (8.0.0)
+  - Locking phpunit/phpunit (12.5.33)
+  - Locking psr/clock (1.0.0)
+  - Locking psr/container (2.0.2)
+  - Locking psr/event-dispatcher (1.0.0)
+  - Locking psr/http-client (1.0.3)
+  - Locking psr/http-factory (1.1.0)
+  - Locking psr/http-message (2.0)
+  - Locking psr/log (3.0.2)
+  - Locking psr/simple-cache (3.0.0)
+  - Locking psy/psysh (v0.12.24)
+  - Locking ralouphie/getallheaders (3.0.3)
+  - Locking ramsey/collection (2.1.1)
+  - Locking ramsey/uuid (4.10.0)
+  - Locking sebastian/cli-parser (4.2.1)
+  - Locking sebastian/comparator (7.1.8)
+  - Locking sebastian/complexity (5.0.0)
+  - Locking sebastian/diff (7.0.1)
+  - Locking sebastian/environment (8.1.2)
+  - Locking sebastian/exporter (7.0.3)
+  - Locking sebastian/global-state (8.0.3)
+  - Locking sebastian/lines-of-code (4.0.1)
+  - Locking sebastian/object-enumerator (7.0.0)
+  - Locking sebastian/object-reflector (5.0.0)
+  - Locking sebastian/recursion-context (7.0.1)
+  - Locking sebastian/type (6.0.4)
+  - Locking sebastian/version (6.0.2)
+  - Locking staabm/side-effects-detector (1.0.5)
+  - Locking symfony/clock (v7.4.21)
+  - Locking symfony/console (v7.4.24)
+  - Locking symfony/css-selector (v7.4.22)
+  - Locking symfony/deprecation-contracts (v3.8.1)
+  - Locking symfony/error-handler (v7.4.22)
+  - Locking symfony/event-dispatcher (v7.4.17)
+  - Locking symfony/event-dispatcher-contracts (v3.8.1)
+  - Locking symfony/finder (v7.4.25)
+  - Locking symfony/http-foundation (v7.4.25)
+  - Locking symfony/http-kernel (v7.4.25)
+  - Locking symfony/mailer (v7.4.24)
+  - Locking symfony/mime (v7.4.24)
+  - Locking symfony/polyfill-ctype (v1.37.0)
+  - Locking symfony/polyfill-intl-grapheme (v1.44.1)
+  - Locking symfony/polyfill-intl-idn (v1.43.0)
+  - Locking symfony/polyfill-intl-normalizer (v1.43.0)
+  - Locking symfony/polyfill-mbstring (v1.44.1)
+  - Locking symfony/polyfill-php80 (v1.43.0)
+  - Locking symfony/polyfill-php83 (v1.44.1)
+  - Locking symfony/polyfill-php84 (v1.43.0)
+  - Locking symfony/polyfill-php85 (v1.44.0)
+  - Locking symfony/polyfill-php86 (v1.44.1)
+  - Locking symfony/polyfill-time (v1.42.0)
+  - Locking symfony/polyfill-uuid (v1.43.0)
+  - Locking symfony/process (v7.4.24)
+  - Locking symfony/routing (v7.4.24)
+  - Locking symfony/service-contracts (v3.8.1)
+  - Locking symfony/string (v7.4.25)
+  - Locking symfony/translation (v7.4.24)
+  - Locking symfony/translation-contracts (v3.8.1)
+  - Locking symfony/uid (v7.4.21)
+  - Locking symfony/var-dumper (v7.4.24)
+  - Locking symfony/yaml (v7.4.25)
+  - Locking ta-tikoma/phpunit-architecture-test (0.8.7)
+  - Locking theseer/tokenizer (2.0.1)
+  - Locking tijsverkoyen/css-to-inline-styles (v2.4.0)
+  - Locking vlucas/phpdotenv (v5.8.1)
+  - Locking voku/portable-ascii (2.1.1)
+  - Locking webmozart/assert (2.6.0)
+Writing lock file
+Installing dependencies from lock file (including require-dev)
+Package operations: 151 installs, 0 updates, 0 removals
+  - Installing catchadmin/plugin-installer (v0.1.0): Extracting archive
+  - Installing catchadmin/plugin-hook (v0.1.3): Extracting archive
+  - Installing pestphp/pest-plugin (v4.0.0): Extracting archive
+  - Installing nette/utils (v4.1.6): Extracting archive
+  - Installing nette/php-generator (v4.2.4): Extracting archive
+  - Installing intervention/gif (5.0.2): Extracting archive
+  - Installing symfony/polyfill-mbstring (v1.44.1): Extracting archive
+  - Installing intervention/image (4.4.3): Extracting archive
+  - Installing voku/portable-ascii (2.1.1): Extracting archive
+  - Installing symfony/polyfill-php80 (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-ctype (v1.37.0): Extracting archive
+  - Installing phpoption/phpoption (1.10.0): Extracting archive
+  - Installing graham-campbell/result-type (v1.2.0): Extracting archive
+  - Installing vlucas/phpdotenv (v5.8.1): Extracting archive
+  - Installing symfony/css-selector (v7.4.22): Extracting archive
+  - Installing tijsverkoyen/css-to-inline-styles (v2.4.0): Extracting archive
+  - Installing symfony/deprecation-contracts (v3.8.1): Extracting archive
+  - Installing symfony/var-dumper (v7.4.24): Extracting archive
+  - Installing symfony/polyfill-uuid (v1.43.0): Extracting archive
+  - Installing symfony/uid (v7.4.21): Extracting archive
+  - Installing symfony/routing (v7.4.24): Extracting archive
+  - Installing symfony/process (v7.4.24): Extracting archive
+  - Installing symfony/polyfill-php86 (v1.44.1): Extracting archive
+  - Installing symfony/polyfill-php85 (v1.44.0): Extracting archive
+  - Installing symfony/polyfill-php84 (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-intl-normalizer (v1.43.0): Extracting archive
+  - Installing symfony/polyfill-intl-idn (v1.43.0): Extracting archive
+  - Installing symfony/mime (v7.4.24): Extracting archive
+  - Installing psr/container (2.0.2): Extracting archive
+  - Installing symfony/service-contracts (v3.8.1): Extracting archive
+  - Installing psr/event-dispatcher (1.0.0): Extracting archive
+  - Installing symfony/event-dispatcher-contracts (v3.8.1): Extracting archive
+  - Installing symfony/event-dispatcher (v7.4.17): Extracting archive
+  - Installing psr/log (3.0.2): Extracting archive
+  - Installing doctrine/lexer (3.0.3): Extracting archive
+  - Installing egulias/email-validator (4.0.5): Extracting archive
+  - Installing symfony/mailer (v7.4.24): Extracting archive
+  - Installing symfony/http-foundation (v7.4.25): Extracting archive
+  - Installing symfony/error-handler (v7.4.22): Extracting archive
+  - Installing symfony/http-kernel (v7.4.25): Extracting archive
+  - Installing symfony/finder (v7.4.25): Extracting archive
+  - Installing symfony/polyfill-intl-grapheme (v1.44.1): Extracting archive
+  - Installing symfony/string (v7.4.25): Extracting archive
+  - Installing symfony/console (v7.4.24): Extracting archive
+  - Installing ramsey/collection (2.1.1): Extracting archive
+  - Installing brick/math (1.0.0): Extracting archive
+  - Installing ramsey/uuid (4.10.0): Extracting archive
+  - Installing psr/simple-cache (3.0.0): Extracting archive
+  - Installing psr/http-message (2.0): Extracting archive
+  - Installing nunomaduro/termwind (v2.4.1): Extracting archive
+  - Installing symfony/translation-contracts (v3.8.1): Extracting archive
+  - Installing symfony/translation (v7.4.24): Extracting archive
+  - Installing symfony/polyfill-time (v1.42.0): Extracting archive
+  - Installing symfony/polyfill-php83 (v1.44.1): Extracting archive
+  - Installing psr/clock (1.0.0): Extracting archive
+  - Installing symfony/clock (v7.4.21): Extracting archive
+  - Installing carbonphp/carbon-doctrine-types (3.2.1): Extracting archive
+  - Installing nesbot/carbon (3.15.2): Extracting archive
+  - Installing monolog/monolog (3.13.0): Extracting archive
+  - Installing psr/http-factory (1.1.0): Extracting archive
+  - Installing league/uri-interfaces (7.10.1): Extracting archive
+  - Installing league/uri (7.10.1): Extracting archive
+  - Installing league/mime-type-detection (1.17.0): Extracting archive
+  - Installing league/flysystem-local (3.35.3): Extracting archive
+  - Installing league/flysystem (3.36.0): Extracting archive
+  - Installing nette/schema (v1.4.0): Extracting archive
+  - Installing dflydev/dot-access-data (v3.0.3): Extracting archive
+  - Installing league/config (v1.2.0): Extracting archive
+  - Installing league/commonmark (2.10.11): Extracting archive
+  - Installing laravel/serializable-closure (v2.2.0): Extracting archive
+  - Installing laravel/prompts (v0.3.29): Extracting archive
+  - Installing guzzlehttp/uri-template (v2.0.1): Extracting archive
+  - Installing ralouphie/getallheaders (3.0.3): Extracting archive
+  - Installing guzzlehttp/psr7 (2.13.7): Extracting archive
+  - Installing guzzlehttp/promises (2.6.2): Extracting archive
+  - Installing psr/http-client (1.0.3): Extracting archive
+  - Installing guzzlehttp/guzzle (7.17.5): Extracting archive
+  - Installing fruitcake/php-cors (v1.4.0): Extracting archive
+  - Installing dragonmantank/cron-expression (v3.6.1): Extracting archive
+  - Installing doctrine/inflector (2.1.1): Extracting archive
+  - Installing laravel/framework (v13.46.0): Extracting archive
+  - Installing mews/captcha (3.5.1): Extracting archive
+  - Installing markbaker/matrix (3.0.1): Extracting archive
+  - Installing markbaker/complex (3.0.2): Extracting archive
+  - Installing maennchen/zipstream-php (3.2.2): Extracting archive
+  - Installing ezyang/htmlpurifier (v4.19.1): Extracting archive
+  - Installing composer/pcre (3.4.0): Extracting archive
+  - Installing phpoffice/phpspreadsheet (1.30.9): Extracting archive
+  - Installing composer/semver (3.6.0): Extracting archive
+  - Installing maatwebsite/excel (3.1.70): Extracting archive
+  - Installing laravel/sanctum (v4.5.0): Extracting archive
+  - Installing catchadmin/core (1.3.6): Extracting archive
+  - Installing symfony/yaml (v7.4.25): Extracting archive
+  - Installing laravel/roster (v0.5.1): Extracting archive
+  - Installing catchadmin/plugin (1.2.1): Extracting archive
+  - Installing fakerphp/faker (v1.24.1): Extracting archive
+  - Installing fidry/cpu-core-counter (1.5.0): Extracting archive
+  - Installing filp/whoops (2.19.4): Extracting archive
+  - Installing jean85/pretty-package-versions (2.1.1): Extracting archive
+  - Installing phpstan/phpstan (2.4.0): Extracting archive
+  - Installing iamcal/sql-parser (v0.7): Extracting archive
+  - Installing larastan/larastan (v3.16.0): Extracting archive
+  - Installing laravel/mcp (v0.9.7): Extracting archive
+  - Installing laravel/boost (v2.4.13): Extracting archive
+  - Installing laravel/pail (v1.3.0): Extracting archive
+  - Installing laravel/pint (v1.32.3): Extracting archive
+  - Installing laravel/sail (v1.72.0): Extracting archive
+  - Installing nikic/php-parser (v5.10.0): Extracting archive
+  - Installing psy/psysh (v0.12.24): Extracting archive
+  - Installing laravel/tinker (v3.2.0): Extracting archive
+  - Installing hamcrest/hamcrest-php (v3.0.0): Extracting archive
+  - Installing mockery/mockery (1.6.15): Extracting archive
+  - Installing myclabs/deep-copy (1.14.0): Extracting archive
+  - Installing overtrue/easy-sms (3.2.2): Extracting archive
+  - Installing staabm/side-effects-detector (1.0.5): Extracting archive
+  - Installing sebastian/version (6.0.2): Extracting archive
+  - Installing sebastian/type (6.0.4): Extracting archive
+  - Installing sebastian/recursion-context (7.0.1): Extracting archive
+  - Installing sebastian/object-reflector (5.0.0): Extracting archive
+  - Installing sebastian/object-enumerator (7.0.0): Extracting archive
+  - Installing sebastian/global-state (8.0.3): Extracting archive
+  - Installing sebastian/exporter (7.0.3): Extracting archive
+  - Installing sebastian/environment (8.1.2): Extracting archive
+  - Installing sebastian/diff (7.0.1): Extracting archive
+  - Installing sebastian/comparator (7.1.8): Extracting archive
+  - Installing sebastian/cli-parser (4.2.1): Extracting archive
+  - Installing phpunit/php-timer (8.0.0): Extracting archive
+  - Installing phpunit/php-text-template (5.0.1): Extracting archive
+  - Installing phpunit/php-invoker (6.0.0): Extracting archive
+  - Installing phpunit/php-file-iterator (6.0.2): Extracting archive
+  - Installing theseer/tokenizer (2.0.1): Extracting archive
+  - Installing sebastian/lines-of-code (4.0.1): Extracting archive
+  - Installing sebastian/complexity (5.0.0): Extracting archive
+  - Installing phpunit/php-code-coverage (12.5.8): Extracting archive
+  - Installing phar-io/version (3.2.1): Extracting archive
+  - Installing phar-io/manifest (2.0.4): Extracting archive
+  - Installing phpunit/phpunit (12.5.33): Extracting archive
+  - Installing pestphp/pest-plugin-profanity (v4.2.1): Extracting archive
+  - Installing pestphp/pest-plugin-mutate (v4.0.1): Extracting archive
+  - Installing webmozart/assert (2.6.0): Extracting archive
+  - Installing phpstan/phpdoc-parser (2.6.1): Extracting archive
+  - Installing phpdocumentor/reflection-common (2.2.1): Extracting archive
+  - Installing doctrine/deprecations (1.2.0): Extracting archive
+  - Installing phpdocumentor/type-resolver (2.1.0): Extracting archive
+  - Installing phpdocumentor/reflection-docblock (6.0.3): Extracting archive
+  - Installing ta-tikoma/phpunit-architecture-test (0.8.7): Extracting archive
+  - Installing pestphp/pest-plugin-arch (v4.0.2): Extracting archive
+  - Installing nunomaduro/collision (v8.9.6): Extracting archive
+  - Installing composer/xdebug-handler (3.1.0): Extracting archive
+  - Installing brianium/paratest (v7.20.0): Extracting archive
+  - Installing pestphp/pest (v4.7.8): Extracting archive
+65 package suggestions were added by new dependencies, use `composer suggest` to see details.
+Generating optimized autoload files
+Class McpTokensTestCase located in ./tests/Feature/McpTokensTest.php does not comply with psr-4 autoloading standard (rule: Tests\ => ./tests). Skipping.
+> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+> @php artisan package:discover --ansi
+
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in /var/www/catchadmin/config/database.php on line 62
+
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in /var/www/catchadmin/config/database.php on line 82
+
+   INFO  Discovering packages.
+
+  catchadmin/core ............................................................................................... DONE
+  catchadmin/plugin ............................................................................................. DONE
+  laravel/boost ................................................................................................. DONE
+  laravel/mcp ................................................................................................... DONE
+  laravel/pail .................................................................................................. DONE
+  laravel/roster ................................................................................................ DONE
+  laravel/sail .................................................................................................. DONE
+  laravel/sanctum ............................................................................................... DONE
+  laravel/tinker ................................................................................................ DONE
+  maatwebsite/excel ............................................................................................. DONE
+  mews/captcha .................................................................................................. DONE
+  nesbot/carbon ................................................................................................. DONE
+  nunomaduro/collision .......................................................................................... DONE
+  nunomaduro/termwind ........................................................................................... DONE
+
+97 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+> @php artisan vendor:publish --tag=laravel-assets --ansi --force
+
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in /var/www/catchadmin/config/database.php on line 62
+
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in /var/www/catchadmin/config/database.php on line 82
+
+   INFO  No publishable resources for tag [laravel-assets].
+
+root@66571b29c95f:/var/www/catchadmin#
+root@66571b29c95f:/var/www/catchadmin# php artisan catch:install
+
+ ┌ 请输入应用名称 ──────────────────────────────────────────────┐
+ │ catchadmin                                                   │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请配置应用的 URL ────────────────────────────────────────────┐
+ │ http://172.21.61.8:8081                                      │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 选择数据库驱动 ──────────────────────────────────────────────┐
+ │ mysql                                                        │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据库名称 ────────────────────────────────────────────┐
+ │ catchadmin                                                   │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据库表前缀 ──────────────────────────────────────────┐
+ │ ca                                                           │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据库主机地址 ────────────────────────────────────────┐
+ │ mysql8                                                       │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据库主机端口 ────────────────────────────────────────┐
+ │ 3306                                                         │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据的用户名 ──────────────────────────────────────────┐
+ │ root                                                         │
+ └──────────────────────────────────────────────────────────────┘
+
+ ┌ 请输入数据库密码 ────────────────────────────────────────────┐
+ │ 123456                                                       │
+ └──────────────────────────────────────────────────────────────┘
+
+ CatchAdmin  正在创建数据库[catchadmin]...
+ CatchAdmin  创建数据库[catchadmin] 成功
+ CatchAdmin  开始下载前端项目
+Cloning into 'web'...
+remote: Enumerating objects: 6076, done.
+remote: Counting objects: 100% (38/38), done.
+remote: Compressing objects: 100% (36/36), done.
+remote: Total 6076 (delta 11), reused 0 (delta 0), pack-reused 6038 (from 1)
+Receiving objects: 100% (6076/6076), 3.65 MiB | 3.17 MiB/s, done.
+Resolving deltas: 100% (2981/2981), done.
+
+ ┌ 安装前端依赖 ────────────────────────────────────────────────┐
+ │ ████████████████████████████████████████████████████████████ │
+ └─────────────────────────────────────────────────── 100 / 100 ┘
+
+ CatchAdmin  composer dump autoload..., 请耐心等待
+ CatchAdmin  🎉 CatchAdmin 已安装, 欢迎!
+
+ [INFO]
+         /------------------------ welcome ----------------------------\
+        |               __       __       ___       __          _      |
+        |   _________ _/ /______/ /_     /   | ____/ /___ ___  (_)___  |
+        |  / ___/ __ `/ __/ ___/ __ \   / /| |/ __  / __ `__ \/ / __ \ |
+        | / /__/ /_/ / /_/ /__/ / / /  / ___ / /_/ / / / / / / / / / / |
+        | \___/\__,_/\__/\___/_/ /_/  /_/  |_\__,_/_/ /_/ /_/_/_/ /_/  |
+        |                                                              |
+         \ __ __ __ __ _ __ _ __ enjoy it ! _ __ __ __ __ __ __ ___ _ @
+         版本: 🚀 5.x
+         初始账号: catch@admin.com
+         初始密码: catchadmin
+
+
+ CatchAdmin  非常感谢支持我们! 是否打开文档 [yes]  Yes  OR  No  : y
+
+sh: 1: xdg-open: not found
+ CatchAdmin  官 网: https://catchadmin.com
+ CatchAdmin  文 档: https://doc.catchadmin.com/docs/5.0/intro
+ CatchAdmin  启动 Go: composer run dev
+root@66571b29c95f:/var/www/catchadmin#
+```
+
+
+
+
 
 项目部署 & 配置示例
 
