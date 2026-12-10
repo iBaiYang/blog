@@ -14,17 +14,17 @@ WSL2的安装可以看一下 <https://ibaiyang.github.io/blog/linux/2021/08/28/W
 
 **整体方案总览：**
 
-> 环境：Win10 + WSL2 Ubuntu，全部手动 docker 命令 + 独立 Dockerfile
-> 网桥名称：`www-net`
-> 项目目录：`/var/www`（Windows 访问路径：`\\wsl.localhost\Ubuntu\var\www`）
-> 容器清单：
-> 1. php85 容器（内置 git、composer、nodejs/npm/yarn、php 扩展：opcache、bcmath、gd、intl、mysqli、pdo_mysql、zip、redis、swoole）
-> 2. nginx 容器（独立 Dockerfile）
-> 3. mysql8.0 容器（独立 Dockerfile）
-> 4. redis 容器（独立 Dockerfile）
-> 镜像加速源：`https://docker.mirrors.ustc.edu.cn,https://docker.xuanyuan.me,https://docker.1ms.run,https://docker.m.daocloud.io`
-> 目标：Win10 浏览器访问项目、Win10 客户端（Navicat/DBeaver、Redis Desktop Manager）直连 mysql、redis
-> 前置重点：WSL2 的网络是 NAT 模式，Win10 访问容器：**容器端口映射到 WSL2 的端口，Win10 访问 WSL2 的 IP + 端口**；容器之间靠网桥 `www-net` 用容器名互相通信。
+* 环境：Win10 + WSL2 Ubuntu，全部手动 docker 命令 + 独立 Dockerfile
+* 网桥名称：`www-net`
+* 项目目录：`/var/www`（Windows 访问路径：`\\wsl.localhost\Ubuntu\var\www`）
+* 容器清单：
+* 1. php85 容器（内置 git、composer、nodejs/npm/yarn、php 扩展：opcache、bcmath、gd、intl、mysqli、pdo_mysql、zip、redis、swoole）
+* 2. nginx 容器（独立 Dockerfile）
+* 3. mysql8.0 容器（独立 Dockerfile）
+* 4. redis 容器（独立 Dockerfile）
+* 镜像加速源：`https://docker.mirrors.ustc.edu.cn,https://docker.xuanyuan.me,https://docker.1ms.run,https://docker.m.daocloud.io`
+* 目标：Win10 浏览器访问项目、Win10 客户端（Navicat/DBeaver、Redis Desktop Manager）直连 mysql、redis
+* 前置重点：WSL2 的网络是 NAT 模式，Win10 访问容器：**容器端口映射到 WSL2 的端口，Win10 访问 WSL2 的 IP + 端口**；容器之间靠网桥 `www-net` 用容器名互相通信。
 
 ## 正文
 
@@ -32,7 +32,7 @@ WSL2的安装可以看一下 <https://ibaiyang.github.io/blog/linux/2021/08/28/W
 
 可以在 微软商店中搜索 Ubuntu 进行安装。安装后系统的根目录在 `\\wsl.localhost\Ubuntu` 下，可以在 `\\wsl$` 下看到入口。
 
-`wsl -d Ubuntu` 进入 Ubuntu 环境，初始需要设置用户名和密码，密码可以简单一些，比如 admin 和 123456。
+`wsl -d Ubuntu` 进入 Ubuntu 环境，初始需要设置用户名和密码，密码可以简单一些，比如 administrator 和 123456。
 
 `hostnamectl` 查看版本。
 
@@ -247,11 +247,14 @@ docker-ce 软件源，专门用来下载 `docker-ce、docker-cli` 这几个 dock
 ```
 # 安装依赖
 sudo apt install ca-certificates curl gnupg lsb-release -y
+
 # 创建密钥目录
 sudo install -m 0755 -d /etc/apt/keyrings
+
 # 导入docker密钥（密钥文件还是官方的，信任用）
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
 # 写入docker-ce国内源（清华）
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 ```
@@ -428,7 +431,7 @@ EOF
 
 补充区分一句话：
 - apt 源：Ubuntu 系统软件包（git、gcc、lib 库）
-- docker-ce 源：**docker 本身的安装包**（docker-ce，你现在下载慢的就是它）
+- docker-ce 源：**docker 本身的安装包**（docker-ce，国内下载慢的就是它）
 - daemon.json registry-mirrors：`docker pull` 拉镜像加速（php、nginx、mysql 这些镜像）
 
 上面配置的 docker-ce 源 的国内镜像加速器，地址总是会各种失效，可以选择直接使用官网源：
@@ -845,7 +848,7 @@ administrator@PC-20260803TFLF:~/docker-build$
 
 * 基础镜像：php:8.5-fpm
 * 需要扩展：opcache、bcmath、gd、intl、mysqli、pdo_mysql、zip、redis、swoole
-* 附带：composer、nodejs22、npm、yarn、git
+* 附带：composer、nodejs24、npm、yarn、git
 
 Dockerfile：
 ```
@@ -1275,7 +1278,6 @@ docker run -d \
 -p 3306:3306 \
 -v ~/docker-data/mysql:/var/lib/mysql \
 -e MYSQL_ROOT_PASSWORD=123456 \
--e MYSQL_DATABASE=catchdb \
 -e MYSQL_ROOT_HOST=% \
 mysql8:latest
 ```
@@ -1293,10 +1295,10 @@ docker run -d \
 --restart unless-stopped \
 -p 6379:6379 \
 -v ~/docker-data/redis:/data \
-redis:latest redis-server --appendonly yes
+redis:latest redis-server --appendonly yes --requirepass "123456"
 ```
 
-- Win10 Redis 客户端：地址 WSLIP:6379，无密码
+- Win10 Redis 客户端：地址 WSLIP:6379，密码 123456
 - php 容器内连接 redis host：`redis`
 
 查看所有运行容器：
