@@ -1246,7 +1246,6 @@ docker exec -it php85 bash
 
 ### 启动 nginx
 
-
 ```
 docker run -d \
 --name nginx \
@@ -1256,7 +1255,7 @@ docker run -d \
 -v /var/www:/var/www \
 -v ~/docker-build/nginx/conf:/etc/nginx/conf.d \
 -v /etc/localtime:/etc/localtime:ro \
-nginx-custom:latest
+nginx:latest
 ```
 
 `-p 8081:80`：WSL 的 8081 端口映射容器 80；Win10 浏览器访问 `http://WSL_IP:8081`
@@ -1304,6 +1303,71 @@ redis:latest redis-server --appendonly yes --requirepass "123456"
 查看所有运行容器：
 ```
 docker ps -a
+```
+
+执行过程：
+```
+administrator@PC-20260803TFLF:~$ hostname -I
+172.21.61.8 172.17.0.1 172.18.0.1
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run -d \
+> --name redis \
+> --network www-net \
+> --restart unless-stopped \
+88:6388> -p 6388:6388 \
+> -v ~/docker-data/redis:/data \
+> redis:latest redis-server --appendonly yes --requirepass "123456"
+9fd1d47a9335215137c724232be472e169efbbc824f9684b62af8581970fddd7
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run -d \
+> --name mysql8 \
+> --network www-net \
+> --restart unless-stopped \
+> -p 3307:3307 \
+> -v ~/docker-data/mysql:/var/lib/mysql \
+> -e MYSQL_ROOT_PASSWORD=123456 \
+> -e MYSQL_ROOT_HOST=% \
+> mysql8:latest
+d82ba08869c0aec56fc60bd5e5da58a1ab49322c6c8d47e759dbb82ddfd39128
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run -d \
+> --name nginx \
+> --network www-net \
+> --restart unless-stopped \
+> -p 8081:80 \
+> -v /var/www:/var/www \
+> -v ~/docker-build/nginx/conf:/etc/nginx/conf.d \
+> -v /etc/localtime:/etc/localtime:ro \
+x:lates> nginx:latest
+27437cc43d8252797253d169e117f0bae61e9c0c15337fd21844863ce9aa1160
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run -d \
+> --name php85 \
+> --network www-net \
+> --restart unless-stopped \
+> -v /var/www:/var/www \
+> -v /etc/localtime:/etc/localtime:ro \
+> php85:latest
+37748c855edaca52e0e465999c7a3af702927ffdc7eae50b43b59588ce85e3a2
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ docker images
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker images
+                                                                                                                i Info →   U  In Use
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+mysql8:latest   d696d7c03fb7       1.09GB          234MB    U
+nginx:latest    ac49758c50a4        239MB         63.6MB    U
+php85:latest    562596fa2589       1.55GB          341MB    U
+redis:latest    9ce3b4536b02         58MB         16.4MB    U
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker ps -a
+CONTAINER ID   IMAGE           COMMAND                  CREATED              STATUS              PORTS                                                              NAMES
+37748c855eda   php85:latest    "docker-php-entrypoi…"   24 seconds ago       Up 24 seconds       9000/tcp                                                           php85
+27437cc43d82   nginx:latest    "/docker-entrypoint.…"   About a minute ago   Up About a minute   443/tcp, 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp                   nginx
+d82ba08869c0   mysql8:latest   "docker-entrypoint.s…"   7 minutes ago        Up 7 minutes        3306/tcp, 33060/tcp, 0.0.0.0:3307->3307/tcp, [::]:3307->3307/tcp   mysql8
+9fd1d47a9335   redis:latest    "docker-entrypoint.s…"   14 minutes ago       Up 14 minutes       6379/tcp, 0.0.0.0:6388->6388/tcp, [::]:6388->6388/tcp              redis
+administrator@PC-20260803TFLF:~$
 ```
 
 ## catchadmin 项目部署
