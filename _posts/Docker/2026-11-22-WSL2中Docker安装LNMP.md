@@ -1496,7 +1496,77 @@ Additional .ini files parsed:      /usr/local/etc/php/conf.d/99-custom.ini,
 root@66571b29c95f:/var/www#
 ```
 
-## catchadmin 项目部署
+### webadmin 项目测试
+
+在 `\\wsl.localhost\Ubuntu\var\www` 目录下，创建一个 `webadmin` 目录，用于存放 webadmin 项目的代码。
+
+创建文件`index.php`，内容如下：
+```php
+<?php
+phpinfo();
+```
+
+在 `\\wsl.localhost\Ubuntu\home\administrator\docker-build\nginx\conf` 目录下，创建一个 `webadmin.conf` 文件，内容如下：
+```
+server {
+    listen 80;
+    server_name webadmin.test;
+    root /var/www/webadmin;
+    index index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass php85:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}
+```
+
+重启 nginx 服务：
+> sudo docker restart nginx
+
+```
+administrator@PC-20260803TFLF:~$ pwd
+/home/administrator
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker restart nginx
+[sudo: authenticate] Password:
+nginx
+administrator@PC-20260803TFLF:~$
+```
+
+在 C:\Windows\System32\drivers\etc\hosts 文件中添加：
+```
+172.21.61.8 webadmin.test
+```
+
+浏览器访问 <http://webadmin.test:8081> ，即可看到 webadmin 项目的首页。
+
+### catchadmin 项目部署
+
+```
+# 进入php容器
+docker exec -it php85 bash
+cd /var/www
+# 拉取catchadmin代码
+git clone 项目地址 catchadmin
+cd catchadmin
+# 配置composer镜像
+composer config repo.packagist composer https://repo.packagist.org
+# 安装依赖
+composer install
+# 安装catchadmin
+php artisan catch:install
+```
 
 执行过程：
 ```
@@ -1940,44 +2010,6 @@ sh: 1: xdg-open: not found
 root@66571b29c95f:/var/www/catchadmin#
 ```
 
-
-
-
-
-项目部署 & 配置示例
-
-拉取项目到 `/var/www/catchadmin`
-```
-# 进入php容器
-docker exec -it php85 bash
-cd /var/www
-# 拉取catchadmin代码
-git clone 项目地址 catchadmin
-cd catchadmin
-# 复制env
-cp .env.example .env
-```
-
-.env 关键配置（容器网桥通信）
-```
-APP_URL=http://WSLIP:8081
-DB_CONNECTION=mysql
-DB_HOST=mysql8
-DB_PORT=3306
-DB_DATABASE=catchdb
-DB_USERNAME=root
-DB_PASSWORD=123456
-
-REDIS_HOST=redis
-REDIS_PORT=6379
-```
-
-然后执行安装：
-```
-composer install
-php artisan catch:install
-```
-
 前端 web 目录 yarn dev 热启动：
 ```
 cd web
@@ -1987,16 +2019,7 @@ yarn dev
 
 vite 热服务需要端口映射！如果要宿主机访问 vite，启动 php 的时候追加 `-p 10086:10086`
 
-Windows 修改 hosts（可选，想用 catch.test 域名访问）
 
-Win10 记事本管理员打开：
-`C:\Windows\System32\drivers\etc\hosts`
-追加一行：
-```
-172.27.xxx.xxx catch.test
-```
-
-浏览器访问 `http://catch.test:8081`
 
 ## 常用维护命令
 
