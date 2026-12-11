@@ -1558,7 +1558,8 @@ administrator@PC-20260803TFLF:~$
 docker exec -it php85 bash
 cd /var/www
 # 拉取catchadmin代码
-git clone 项目地址 catchadmin
+git clone https://gitee.com/catchadmin/catchAdmin.git catchadmin
+# 切换 catchadmin 目录
 cd catchadmin
 # 配置composer镜像
 composer config repo.packagist composer https://repo.packagist.org
@@ -1938,7 +1939,7 @@ root@66571b29c95f:/var/www/catchadmin# php artisan catch:install
  └──────────────────────────────────────────────────────────────┘
 
  ┌ 请配置应用的 URL ────────────────────────────────────────────┐
- │ http://172.21.61.8:8081                                      │
+ │ http://catchadmin.test:8081                                  │
  └──────────────────────────────────────────────────────────────┘
 
  ┌ 选择数据库驱动 ──────────────────────────────────────────────┐
@@ -2010,16 +2011,161 @@ sh: 1: xdg-open: not found
 root@66571b29c95f:/var/www/catchadmin#
 ```
 
-前端 web 目录 yarn dev 热启动：
+权限相关操作：
 ```
+# 查看容器中 php-fpm 是哪个用户在运行
+sudo docker exec php85 grep -E '^user|^group' /usr/local/etc/php-fpm.d/www.conf
+# 查看 catchadmin 目录下 storage 权限
+sudo docker exec php85 ls -ld /var/www/catchadmin/storage
+# 改变 catchadmin 目录下 storage 权限为 www-data:www-data
+sudo docker exec php85 chown -R www-data:www-data /var/www/catchadmin/storage
+```
+
+执行过程：
+```
+administrator@PC-20260803TFLF:/var/www/catchadmin$ sudo docker exec php85 grep -E '^user|^group' /usr/local/etc/php-fpm.d/www.conf
+user = www-data
+group = www-data
+administrator@PC-20260803TFLF:/var/www/catchadmin$
+administrator@PC-20260803TFLF:/var/www/catchadmin$ sudo docker exec php85 ls -ld /var/www/catchadmin/storage
+drwxr-xr-x 8 root root 4096 Dec 10 16:11 /var/www/catchadmin/storage
+administrator@PC-20260803TFLF:/var/www/catchadmin$
+administrator@PC-20260803TFLF:/var/www/catchadmin$ sudo docker exec php85 chown -R www-data:www-data /var/www/catchadmin/storage
+administrator@PC-20260803TFLF:/var/www/catchadmin$
+administrator@PC-20260803TFLF:/var/www/catchadmin$ sudo docker exec php85 ls -ld /var/www/catchadmin/storage
+drwxr-xr-x 8 www-data www-data 4096 Dec 10 16:11 /var/www/catchadmin/storage
+administrator@PC-20260803TFLF:/var/www/catchadmin$
+```
+
+修改宿主机 hosts 文件后，浏览器访问：http://catchadmin.test:8081 ，查看项目首页。
+
+可能报错：
+```
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in/var/www/catchadmin/config/database.phpon line62
+
+Deprecated: Constant PDO::MYSQL_ATTR_SSL_CA is deprecated since 8.5, use Pdo\Mysql::ATTR_SSL_CA instead in/var/www/catchadmin/config/database.phpon line82
+```
+
+打开 `catchadmin/config/database.php`，找到第 62、82 行：
+```
+# 原内容
+PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+# 替换为
+Pdo\Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+```
+
+### 搭建前端
+
+一般是在开发状态中，需要  yarn dev 热启动。前端 web 目录 yarn dev 热启动：
+```
+# 切换到 web 目录
 cd web
-yarn install
-yarn dev
+# 切国内源
+yarn config set registry https://registry.npmmirror.com
+# 安装依赖
+yarn install --ignore-engines
+# 热启动
+yarn dev --host 0.0.0.0 --no-open
 ```
 
-vite 热服务需要端口映射！如果要宿主机访问 vite，启动 php 的时候追加 `-p 10086:10086`
+vite 热服务需要端口映射！如果要宿主机访问 vite，启动 php 的时候追加 `-p 10086:10086` 。
 
+我们上面 php85 容器启动时并没有这个端口映射，需要添加。先把 php85 容器停止并删除，重新创建容器：
+```
+# 停止 php85 容器
+docker stop php85
+# 删除 php85 容器
+docker rm php85
 
+# 重新创建 php85 容器
+sudo docker run -d \
+--name php85 \
+--network www-net \
+--restart unless-stopped \
+-p 10086:10086 \
+-v /var/www:/var/www \
+-v /etc/localtime:/etc/localtime:ro \
+php85:latest
+```
+
+执行过程：
+```
+administrator@PC-20260803TFLF:~$ sudo docker ps -a
+[sudo: authenticate] Password:
+CONTAINER ID   IMAGE           COMMAND                  CREATED        STATUS             PORTS                                                    NAMES
+66571b29c95f   php85:latest    "docker-php-entrypoi…"   19 hours ago   Up 19 hours        9000/tcp                                                 php85
+443f49209cc3   mysql8:latest   "docker-entrypoint.s…"   20 hours ago   Up 20 hours        33060/tcp, 0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp   mysql8
+72d37c8bb618   redis:latest    "docker-entrypoint.s…"   20 hours ago   Up 20 hours        0.0.0.0:6388->6379/tcp, [::]:6388->6379/tcp              redis
+27437cc43d82   nginx:latest    "/docker-entrypoint.…"   22 hours ago   Up About an hour   443/tcp, 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp         nginx
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker stop php85
+php85
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker rm php85
+php85
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker run -d \
+> --name php85 \
+> --network www-net \
+> --restart unless-stopped \
+> -p 10086:10086 \
+> -v /var/www:/var/www \
+> -v /etc/localtime:/etc/localtime:ro \
+> php85:latest
+ad9ba4eec8f0b445bf46747aed192ac02d69b24bfda41f20dbbdebe9743c47d1
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker ps -a
+CONTAINER ID   IMAGE           COMMAND                  CREATED         STATUS             PORTS                                                       NAMES
+ad9ba4eec8f0   php85:latest    "docker-php-entrypoi…"   6 seconds ago   Up 5 seconds       9000/tcp, 0.0.0.0:10086->10086/tcp, [::]:10086->10086/tcp   php85
+443f49209cc3   mysql8:latest   "docker-entrypoint.s…"   20 hours ago    Up 20 hours        33060/tcp, 0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp      mysql8
+72d37c8bb618   redis:latest    "docker-entrypoint.s…"   20 hours ago    Up 20 hours        0.0.0.0:6388->6379/tcp, [::]:6388->6379/tcp                 redis
+27437cc43d82   nginx:latest    "/docker-entrypoint.…"   22 hours ago    Up About an hour   443/tcp, 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp            nginx
+administrator@PC-20260803TFLF:~$
+administrator@PC-20260803TFLF:~$ sudo docker exec -it php85 bash
+root@ad9ba4eec8f0:/var/www#
+root@ad9ba4eec8f0:/var/www# cd catchadmin/web/
+root@ad9ba4eec8f0:/var/www/catchadmin/web#
+root@ad9ba4eec8f0:/var/www/catchadmin/web#
+root@ad9ba4eec8f0:/var/www/catchadmin/web# yarn config set registry https://registry.npmmirror.com
+yarn config v1.22.22
+success Set "registry" to "https://registry.npmmirror.com".
+Done in 0.04s.
+root@ad9ba4eec8f0:/var/www/catchadmin/web#
+root@ad9ba4eec8f0:/var/www/catchadmin/web# yarn install --ignore-engines
+yarn install v1.22.22
+[1/4] Resolving packages...
+success Already up-to-date.
+Done in 0.17s.
+root@ad9ba4eec8f0:/var/www/catchadmin/web#
+root@ad9ba4eec8f0:/var/www/catchadmin/web# yarn dev --host 0.0.0.0
+yarn run v1.22.22
+$ vite --host 0.0.0.0
+
+  VITE v8.0.5  ready in 780 ms
+
+  ➜  Local:   http://localhost:10086/
+  ➜  Network: http://172.18.0.5:10086/
+  ➜  press h + enter to show help
+Error: spawn xdg-open ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:316:19)
+    at onErrorNT (node:internal/child_process:554:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+^C
+root@ad9ba4eec8f0:/var/www/catchadmin/web# yarn dev --host 0.0.0.0 --no-open
+yarn run v1.22.22
+$ vite --host 0.0.0.0 --no-open
+
+  VITE v8.0.5  ready in 761 ms
+
+  ➜  Local:   http://localhost:10086/
+  ➜  Network: http://172.18.0.5:10086/
+  ➜  press h + enter to show help
+```
+
+浏览器访问：http://172.21.61.8:10086/
+
+如果是在生产状态中，需要 yarn build 构建。输出到项目根目录的 public/admin/ 。
+部署时为 public/admin/ 配置前端静态站点，将 API 请求转发到 Laravel 的 public/ 入口，并同步设置前端 API 地址。
 
 ## 常用维护命令
 
