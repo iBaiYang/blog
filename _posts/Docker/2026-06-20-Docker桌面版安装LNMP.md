@@ -865,7 +865,35 @@ root@2c5747c653d7:/var/www/html#
 
 执行时碰到问题，具体分析解决下。
 
+## Qdrant 安装
 
+执行命令：
+```
+docker run -d --name qdrant --network web-net -v D:/develop/DockerEnv/qdrant/qdrant-data:/qdrant/storage -p 6333:6333 -p 6334:6334 qdrant/qdrant
+```
+
+执行过程：
+```
+D:\develop\DockerEnv\qdrant>docker run -d --name qdrant  --network web-net -v D:/develop/DockerEnv/qdrant/qdrant-data:/qdrant/storage -p 6333:6333 -p 6334:6334 qdrant/qdrant
+Unable to find image 'qdrant/qdrant:latest' locally
+latest: Pulling from qdrant/qdrant
+44136fa355b3: Download complete
+4f4fb700ef54: Pull complete
+5b1915748336: Pull complete
+0b7b9f3e76bc: Pull complete
+86505258e1a2: Pull complete
+ddc0ed13f2be: Pull complete
+0af8c48161a4: Pull complete
+95e67d9a68c4: Pull complete
+02ac078f3c8e: Pull complete
+5beea0d23b68: Download complete
+58f62d62a7d0: Download complete
+Digest: sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23
+Status: Downloaded newer image for qdrant/qdrant:latest
+340d3a166c02b6c3ec063876d3bb9aa0b84f63d59eaaa77be2584acbc6c10d83
+
+D:\develop\DockerEnv\qdrant>
+```
 
 ## 附录
 
